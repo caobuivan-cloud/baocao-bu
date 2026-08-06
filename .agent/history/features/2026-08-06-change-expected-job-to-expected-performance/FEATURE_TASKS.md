@@ -1,6 +1,6 @@
 # Feature Tasks: Thay đổi logic cột Chấm job Dự kiến thành Hiệu suất dự kiến & Tối ưu hóa chống Timeout
 
-> **Trạng thái**: 🔄 Đang thực hiện
+> **Trạng thái**: ✅ Hoàn thành
 > **Liên kết plan**: `FEATURE_PLAN.md`
 > **Ngày tạo**: 2026-08-06
 
@@ -54,3 +54,6 @@
 | 2026-08-06 16:05 | Phase 2 | Task 2.4 | Bắt đầu thay nút Health Check thành Xem lại kết quả trong Index.html | start | |
 | 2026-08-06 16:06 | Phase 2 | Task 2.4 | Hoàn thành thay đổi nút và xử lý active/disabled state tùy theo cache client | done | |
 | 2026-08-06 16:06 | Phase 2 | Task 2.Final | Tiến hành deploy và chạy kiểm thử cuối cùng cho tất cả tính năng tối ưu và bổ sung | start | |
+| 2026-08-06 21:20 | Phase 2 | Task 2.Final | Hoàn thành kiểm thử và xác nhận hoạt động ổn định | done | |
+| 2026-08-06 21:20 | All | All | Hoàn thành toàn bộ feature và chuẩn bị archive | done | |
+

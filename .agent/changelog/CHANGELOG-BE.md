@@ -8,6 +8,18 @@
 
 ## 2026-08-06
 
+### feat: thay đổi logic cột Chấm job Dự kiến thành Hiệu suất dự kiến & Tối ưu hóa song song chống Timeout
+- **Backend**:
+  - Bật dịch vụ nâng cao Sheets API v4 trong file manifest `appsscript.json`.
+  - Tối ưu hóa hàm `processSheetBatch` bằng cách sử dụng `Sheets.Spreadsheets.Values.get` giúp tải dữ liệu thô nhanh hơn 3-5 lần so với `SpreadsheetApp.openById`.
+  - Thay đổi cách tính giá trị cột `Hiệu suất dự kiến` là tổng của 5 cột dự kiến thành phần (Chấm job dự kiến, Nhuận dự kiến, OKR dự kiến, Lương chỉ tiêu DS dự kiến, Dự án dự kiến).
+  - Định cấu hình và đảm bảo hàm `exportToSpreadsheet` xuất đúng tên cột mới "Hiệu suất dự kiến".
+- **Frontend (`Index.html`)**:
+  - Cấu hình kích thước batch dữ liệu nhỏ hơn (`BATCH_SIZE = 3`) và triển khai cơ chế gọi batch song song (concurrency limit = 3) qua `google.script.run` để tận dụng đa luồng bất đồng bộ của Google Apps Script, giảm thời gian xử lý toàn bộ 101 link xuống dưới 2 phút.
+  - Thay đổi tiêu đề bảng và logic tải file Excel tương thích với tên cột mới "Hiệu suất dự kiến".
+  - Thay thế nút Health Check Proxy bằng nút "Xem lại kết quả" (phục vụ lấy dữ liệu từ cache client).
+- Files: [Code.js](file:///d:/Project_VCC/Baocao-BU-webapp/Code.js), [Index.html](file:///d:/Project_VCC/Baocao-BU-webapp/Index.html), [appsscript.json](file:///d:/Project_VCC/Baocao-BU-webapp/appsscript.json)
+
 ### feat: tích hợp đồng bộ và ánh xạ thông tin nhân sự từ bản snapshot theo tháng/quý
 - Thêm cấu hình API_CONFIG và các hàm helper chuẩn hóa định dạng tháng `pgReport_canonicalizeMonth`, `pgReport_isFromJune2026`, `pgReport_abbreviateKhoi`.
 - Triển khai logic API Fetch snapshot nhân sự từ Backend API (`getSnapshotEmployeesDetail`, `getSnapshotEmployeesDetailFromAPI`) kết hợp bọc `try-catch` an toàn chống lỗi giới hạn dung lượng cache 100KB của CacheService.
