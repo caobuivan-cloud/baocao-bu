@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Data thu nhập - Tổng Hợp Lương BU</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Include xlsx library for Excel parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #0b0f19;
+      --card-bg: #131b2e;
+      --card-border: #1e293b;
+      --dropzone-bg: rgba(30, 41, 59, 0.4);
+      --dropzone-border: #334155;
+      --accent-blue: #2563eb;
+      --accent-hover: #1d4ed8;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --btn-secondary-bg: #1e293b;
+      --btn-secondary-border: #334155;
+      --btn-secondary-hover: #334155;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 580px;
+    }
+
+    .main-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 36px 32px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+      text-align: center;
+      position: relative;
+    }
+
+    .card-title {
+      font-size: 26px;
+      font-weight: 700;
+      color: #a78bfa; /* Soft purple hue matching reference */
+      margin-bottom: 24px;
+      letter-spacing: -0.5px;
+    }
+
+    /* Layout tối ưu hóa 2 cột trên PC và thu gọn Mobile */
+    .upload-section-wrapper {
+      display: flex;
+      gap: 20px;
+      align-items: stretch;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .dropzone {
+      flex: 1;
+      background-color: var(--dropzone-bg);
+      border: 2px dashed var(--dropzone-border);
+      border-radius: 12px;
+      padding: 18px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease-in-out;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 0;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: #8b5cf6;
+      background-color: rgba(139, 92, 246, 0.08);
+    }
+
+    .folder-icon {
+      width: 40px;
+      height: 40px;
+      background: #fbbf24;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 4px 10px rgba(251, 191, 36, 0.2);
+      flex-shrink: 0;
+      margin-bottom: 0;
+    }
+
+    .folder-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .folder-icon::before {
+      content: '';
+      position: absolute;
+      top: -3px;
+      left: 5px;
+      width: 14px;
+      height: 6px;
+      background: #f59e0b;
+      border-top-left-radius: 2px;
+      border-top-right-radius: 2px;
+    }
+
+    .dropzone-info-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .dropzone-text-main {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 2px;
+      word-break: break-word;
+    }
+
+    .dropzone-text-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .file-status-info {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--success);
+      font-weight: 500;
+      display: none;
+      word-break: break-word;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+      width: 170px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s ease-in-out;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-width: auto;
+    }
+
+    .btn-run {
+      background-color: var(--accent-blue);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-run:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-proxy {
+      background-color: var(--btn-secondary-bg);
+      color: var(--text-main);
+      border-color: var(--btn-secondary-border);
+    }
+
+    .btn-proxy:hover:not(:disabled) {
+      background-color: var(--btn-secondary-hover);
+      color: #ffffff;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* Auto load status badge */
+    .auto-load-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--card-border);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+
+    .dot-green {
+      width: 8px;
+      height: 8px;
+      background-color: var(--success);
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Loading overlay & Progress sát vùng chọn file */
+    .progress-section {
+      margin-top: 4px;
+      display: none;
+    }
+
+    .progress-bar-bg {
+      height: 5px;
+      background: #1e293b;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Results section modal/drawer */
+    .results-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 15, 25, 0.9);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      padding: 32px;
+      overflow-y: auto;
+    }
+
+    .results-content {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .results-table-wrapper {
+      max-height: 550px;
+      overflow: auto;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #1e293b;
+      padding: 12px;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--card-border);
+      color: var(--text-muted);
+    }
+
+    tr:hover td {
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .num-cell {
+      text-align: right;
+      color: #38bdf8;
+    }
+
+    /* Tabs styling */
+    .modal-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 8px;
+    }
+
+    .modal-tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .modal-tab-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .modal-tab-btn.active {
+      color: #ffffff;
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    /* Hidden file input */
+    #fileInput {
+      display: none;
+    }
+
+    /* Responsive cho Mobile */
+    @media (max-width: 540px) {
+      .upload-section-wrapper {
+        flex-direction: column;
+        gap: 12px;
+      }
+      .btn-group {
+        width: 100%;
+        flex-direction: row;
+      }
+      .btn {
+        flex: 1;
+      }
+      .dropzone {
+        padding: 14px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="auto-load-badge" id="masterStatusBadge">
+    <span class="dot-green"></span>
+    <span id="masterStatusText">Đang tải danh sách Google Sheets Master...</span>
+  </div>
+
+  <div class="main-card" style="max-width: 100%; width: 100%; padding: 24px;">
+    <h1 class="card-title" style="font-size: 22px; margin-bottom: 18px; text-align: left;">Data thu nhập</h1>
+
+    <div class="upload-section-wrapper">
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+        <div class="folder-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        </div>
+        <div class="dropzone-info-text">
+          <div class="dropzone-text-main">Kéo thả hoặc click để tải file Excel</div>
+          <div class="dropzone-text-sub">Hỗ trợ cột: Mã nhân sự, Từ kỳ, Đến kỳ</div>
+          <div class="file-status-info" id="fileStatusInfo"></div>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-run" id="btnRun" onclick="runAggregation()">Run</button>
+        <button class="btn btn-proxy" id="btnReview" onclick="showCachedResults()" disabled>👁️ Xem lại kết quả</button>
+      </div>
+    </div>
+
+    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" onchange="handleFileSelect(event)">
+
+    <div class="progress-section" id="progressSection">
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-info">
+        <span id="progressStatus">Đang chuẩn bị...</span>
+        <span id="progressPercent">0%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal hiển thị kết quả -->
+<div class="results-modal" id="resultsModal">
+  <div class="results-content">
+    <div class="results-header">
+      <h2 style="color: var(--text-main); font-size: 20px;">Kết quả tổng hợp dữ liệu lương</h2>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button class="btn btn-run" style="padding: 8px 16px; font-size: 13px;" onclick="downloadExcel()">Tải Excel</button>
+        <button class="close-btn" onclick="closeResults()">&times;</button>
+      </div>
+    </div>
+
+    <!-- Tabs chọn chế độ view -->
+    <div class="modal-tabs">
+      <button class="modal-tab-btn active" id="tabBtnDetail" onclick="switchViewTab('detail')">📋 Danh sách chi tiết</button>
+      <button class="modal-tab-btn" id="tabBtnPivot" onclick="switchViewTab('pivot')">📊 Bảng Pivot Tỷ Lệ %</button>
+    </div>
+
+    <!-- Tab 1: Danh sách chi tiết -->
+    <div class="tab-content active" id="tabContentDetail">
+      <div class="results-table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>STT</th>
+              <th>Mã NV</th>
+              <th>Tên nhân sự</th>
+              <th>Kỳ NT</th>
+              <th>Khối</th>
+              <th style="text-align: right;">Lương Target</th>
+              <th style="text-align: right;">Hiệu suất dự kiến</th>
+              <th style="text-align: right;">HS Thực Thanh Toán</th>
+              <th style="text-align: right; color: #a855f7;">Tỷ lệ (%)</th>
+              <th>File Nguồn</th>
+            </tr>
+          </thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab 2: Bảng Pivot -->
+    <div class="tab-content" id="tabContentPivot">
+      <div class="results-table-wrapper">
+        <table id="pivotTable">
+          <thead id="pivotHeader">
+            <!-- Sẽ được render tự động qua JS JS -->
+          </thead>
+          <tbody id="pivotBody">
+            <!-- Sẽ được render tự động qua JS JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Khung hiển thị các link bị lỗi quét -->
+    <div id="errorLogContainer" style="display: none; margin-top: 20px; border-top: 1px dashed #ef4444; padding-top: 16px;">
+      <h3 style="color: #fca5a5; font-size: 15px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+        ⚠️ Danh sách link bị sót dữ liệu do lỗi quét (Đã tự động thử lại 3 lần nhưng không phản hồi):
+      </h3>
+      <div id="errorList" style="max-height: 180px; overflow-y: auto; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 11px; color: #f87171;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var masterUrls = [];
+  var uploadedCriteria = [];
+  var allResults = [];
+  var currentScanErrors = []; // Lưu trữ danh sách lỗi của lượt quét gần nhất
+  var BATCH_SIZE = 3; // 3 link mỗi batch
+  var MAX_CONCURRENT = 1; // Hạ xuống 1 luồng tuần tự để đảm bảo an toàn tuyệt đối, tránh dính Quota Limit của Google API khi quét số lượng lớn link
+
+  // Tự động tải danh sách link Google Sheet từ file Master List khi vừa mở trang
+  window.addEventListener('DOMContentLoaded', function() {
+    loadMasterList();
+    setupDragDrop();
+  });
+
+  function loadMasterList() {
+    google.script.run
+      .withSuccessHandler(function(urls) {
+        if (Array.isArray(urls) && urls.length > 0) {
+          masterUrls = urls;
+          document.getElementById('masterStatusText').innerText = 'Đã tự động load ' + urls.length + ' link Google Sheet từ Master List';
+        } else {
+          document.getElementById('masterStatusText').innerText = 'Không tìm thấy link trong Master List';
+        }
+      })
+      .withFailureHandler(function(err) {
+        document.getElementById('masterStatusText').innerText = 'Lỗi load Master List: ' + err.message;
+      })
+      .getSheetUrlsFromMasterList();
+  }
+
+  function setupDragDrop() {
+    var dropzone = document.getElementById('dropzone');
+
+    ['dragenter', 'dragover'].forEach(function(eventName) {
+      dropzone.addEventListener(eventName, function(e) {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(function(eventName) {
+      dropzone.addEventListener(eventName, function(e) {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+      }, false);
+    });
+
+    dropzone.addEventListener('drop', function(e) {
+      var dt = e.dataTransfer;
+      var files = dt.files;
+      if (files.length > 0) {
+        parseExcelFile(files[0]);
+      }
+    });
+  }
+
+  function handleFileSelect(e) {
+    var files = e.target.files;
+    if (files.length > 0) {
+      parseExcelFile(files[0]);
+    }
+  }
+
+  function parseExcelFile(file) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var data = new Uint8Array(e.target.result);
+      var workbook = XLSX.read(data, { type: 'array' });
+      var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      var jsonData = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+      uploadedCriteria = [];
+      var defaultTuKy = "";
+      var defaultDenKy = "";
+
+      jsonData.forEach(function(row, idx) {
+        // Hỗ trợ cả MNS, Mã nhân sự, Mã NV...
+        var maNV = row['MNS'] || row['Mã nhân sự'] || row['Mã NV'] || row['MaNV'] || row['maNV'] || '';
+        var tuKy = row['Từ tháng'] || row['Từ kỳ'] || row['Từ kỳ / Từ tháng'] || '';
+        var denKy = row['Đến tháng'] || row['Đến kỳ'] || row['Đến kỳ / Đến tháng'] || '';
+
+        // Kế thừa "Từ tháng" & "Đến tháng" nếu dòng 2 có điền và các dòng dưới để trống
+        if (tuKy && !defaultTuKy) defaultTuKy = tuKy;
+        if (denKy && !defaultDenKy) defaultDenKy = denKy;
+
+        if (maNV) {
+          uploadedCriteria.push({
+            maNV: String(maNV).trim(),
+            tuKy: String(tuKy || defaultTuKy).trim(),
+            denKy: String(denKy || defaultDenKy).trim()
+          });
+        }
+      });
+
+      var infoEl = document.getElementById('fileStatusInfo');
+      infoEl.style.display = 'block';
+      infoEl.innerText = '✓ Đã tải file: ' + file.name + ' (' + uploadedCriteria.length + ' MNS, Khoảng kỳ: ' + (defaultTuKy || 'Tất cả') + ' -> ' + (defaultDenKy || 'Tất cả') + ')';
+    };
+    reader.readAsBuffer ? reader.readAsBuffer(file) : reader.readAsArrayBuffer(file);
+  }
+
+
+  function runAggregation() {
+    if (masterUrls.length === 0) {
+      alert('Đang tải danh sách link Google Sheet từ Master List, vui lòng chờ trong giây lát...');
+      return;
+    }
+
+    allResults = [];
+    document.getElementById('btnRun').disabled = true;
+    var progressSection = document.getElementById('progressSection');
+    progressSection.style.display = 'block';
+
+    var batches = [];
+    for (var i = 0; i < masterUrls.length; i += BATCH_SIZE) {
+      batches.push(masterUrls.slice(i, i + BATCH_SIZE));
+    }
+
+    // Cơ chế Parallel execution điều phối concurrency limit
+    var activeWorkers = 0;
+    var nextBatchIndex = 0;
+    var totalBatches = batches.length;
+    var completedBatches = 0;
+
+    var scanErrors = [];
+
+    function updateProgress() {
+      var percent = Math.round((completedBatches / totalBatches) * 100);
+      document.getElementById('progressFill').style.width = percent + '%';
+      document.getElementById('progressPercent').innerText = percent + '%';
+      var statusText = 'Đang quét... Hoàn thành ' + completedBatches + '/' + totalBatches + ' đợt';
+      if (scanErrors.length > 0) {
+        statusText += ' (Lỗi quét ' + scanErrors.length + ' link)';
+      }
+      document.getElementById('progressStatus').innerText = statusText;
+    }
+
+    function sendNextRequest() {
+      if (nextBatchIndex >= totalBatches) {
+        if (activeWorkers === 0) {
+          finishScan(scanErrors);
+        }
+        return;
+      }
+
+      var currentIdx = nextBatchIndex;
+      nextBatchIndex++;
+      activeWorkers++;
+
+      google.script.run
+        .withSuccessHandler(function(response) {
+          activeWorkers--;
+          completedBatches++;
+          if (response && response.success) {
+            if (response.results) {
+              allResults = allResults.concat(response.results);
+            }
+            if (response.errors && response.errors.length > 0) {
+              scanErrors = scanErrors.concat(response.errors);
+            }
+          }
+          updateProgress();
+          // Thêm giãn cách 1500ms trước khi gửi request tiếp theo để giãn tải cho API Google
+          setTimeout(sendNextRequest, 1500);
+        })
+        .withFailureHandler(function(err) {
+          activeWorkers--;
+          completedBatches++;
+          console.error('Batch error at index ' + currentIdx + ':', err);
+          batches[currentIdx].forEach(function(url) {
+            scanErrors.push({ url: url, error: err.message || err.toString() });
+          });
+          updateProgress();
+          setTimeout(sendNextRequest, 1500);
+        })
+        .processSheetBatch(batches[currentIdx], uploadedCriteria);
+    }
+
+    // Kích hoạt ban đầu tối đa MAX_CONCURRENT luồng song song
+    for (var w = 0; w < Math.min(MAX_CONCURRENT, totalBatches); w++) {
+      sendNextRequest();
+    }
+  }
+
+  function finishScan(scanErrors) {
+    document.getElementById('progressFill').style.width = '100%';
+    document.getElementById('progressPercent').innerText = '100%';
+    
+    currentScanErrors = scanErrors || [];
+    
+    var statusText = 'Hoàn thành tổng hợp ' + allResults.length + ' bản ghi!';
+    if (currentScanErrors.length > 0) {
+      statusText += ' Cảnh báo: Sót ' + currentScanErrors.length + ' link bị lỗi quét.';
+      console.warn('Danh sách link bị sót:', currentScanErrors);
+    }
+    document.getElementById('progressStatus').innerText = statusText;
+    document.getElementById('btnRun').disabled = false;
+    
+    // Kích hoạt nút Xem lại kết quả
+    document.getElementById('btnReview').disabled = false;
+
+    renderResultsModal();
+  }
+
+  function renderResultsModal() {
+    var tbody = document.getElementById('resultBody');
+    var html = '';
+
+    if (allResults.length === 0) {
+      html = '<tr><td colspan="10" style="text-align:center; padding: 20px;">Không tìm thấy dữ liệu phù hợp.</td></tr>';
+    } else {
+      allResults.forEach(function(item, idx) {
+        // Tính tỷ lệ %: Thực thanh toán / Dự kiến
+        var ratioText = '0%';
+        if (item.chamJobDuKien && item.chamJobDuKien > 0) {
+          var ratioVal = (item.hieuSuatThanhToan / item.chamJobDuKien) * 100;
+          ratioText = ratioVal.toFixed(1) + '%';
+        }
+
+        html += '<tr>' +
+          '<td>' + (idx + 1) + '</td>' +
+          '<td>' + escapeHtml(item.maNV) + '</td>' +
+          '<td>' + escapeHtml(item.tenNV) + '</td>' +
+          '<td>' + escapeHtml(item.kyNT) + '</td>' +
+          '<td>' + escapeHtml(item.khoi) + '</td>' +
+          '<td class="num-cell">' + formatMoney(item.luongTarget) + '</td>' +
+          '<td class="num-cell">' + formatMoney(item.chamJobDuKien) + '</td>' +
+          '<td class="num-cell">' + formatMoney(item.hieuSuatThanhToan) + '</td>' +
+          '<td class="num-cell" style="font-weight: 600; color: #c084fc;">' + ratioText + '</td>' +
+          '<td><a href="' + item.sourceUrl + '" target="_blank" style="color: #38bdf8;">Xem Sheet</a></td>' +
+        '</tr>';
+      });
+    }
+
+    tbody.innerHTML = html;
+
+    // Tự động render bảng Pivot
+    renderPivotTable();
+
+    // Render danh sách lỗi cụ thể ra giao diện
+    var errorLogContainer = document.getElementById('errorLogContainer');
+    var errorList = document.getElementById('errorList');
+    
+    if (currentScanErrors && currentScanErrors.length > 0) {
+      var errHtml = '';
+      currentScanErrors.forEach(function(errItem, index) {
+        errHtml += '<div style="margin-bottom: 6px; line-height: 1.4;">' +
+          '<strong>#' + (index + 1) + '</strong> - ' +
+          '<a href="' + escapeHtml(errItem.url) + '" target="_blank" style="color: #fca5a5; text-decoration: underline;">Link Sheet Nguồn</a> | ' +
+          '<span style="color: #fca5a5;">Lỗi: ' + escapeHtml(errItem.error) + '</span>' +
+          '</div>';
+      });
+      errorList.innerHTML = errHtml;
+      errorLogContainer.style.display = 'block';
+    } else {
+      errorList.innerHTML = '';
+      errorLogContainer.style.display = 'none';
+    }
+
+    document.getElementById('resultsModal').style.display = 'block';
+  }
+
+  function switchViewTab(tabName) {
+    // Reset active buttons
+    document.getElementById('tabBtnDetail').classList.remove('active');
+    document.getElementById('tabBtnPivot').classList.remove('active');
+    
+    // Reset active contents
+    document.getElementById('tabContentDetail').classList.remove('active');
+    document.getElementById('tabContentPivot').classList.remove('active');
+
+    if (tabName === 'detail') {
+      document.getElementById('tabBtnDetail').classList.add('active');
+      document.getElementById('tabContentDetail').classList.add('active');
+    } else {
+      document.getElementById('tabBtnPivot').classList.add('active');
+      document.getElementById('tabContentPivot').classList.add('active');
+    }
+  }
+
+  // Hàm helper quy đổi kỳ nghiệm thu (ví dụ Q1.2026 -> T1.2026, T2.2026, T3.2026)
+  function parsePeriodToMonths(periodStr) {
+    if (!periodStr) return [];
+    var str = periodStr.toUpperCase().trim();
+    
+    // Khớp mẫu Qx.yyyy (ví dụ: Q1.2026)
+    var qMatch = str.match(/^Q([1-4])\.(\d{4})$/);
+    if (qMatch) {
+      var quarter = parseInt(qMatch[1]);
+      var year = qMatch[2];
+      var startMonth = (quarter - 1) * 3 + 1;
+      return [
+        'T' + startMonth + '.' + year,
+        'T' + (startMonth + 1) + '.' + year,
+        'T' + (startMonth + 2) + '.' + year
+      ];
+    }
+    
+    // Khớp mẫu Tx.yyyy (ví dụ: T3.2026 hoặc T12.2026)
+    var mMatch = str.match(/^T(\d{1,2})\.(\d{4})$/);
+    if (mMatch) {
+      return [str];
+    }
+    
+    return [str]; // Fallback trả về chuỗi gốc
+  }
+
+  // Hàm xử lý dữ liệu Pivot Table toàn cục
+  function getPivotData() {
+    var pivotMap = {};
+    var allMonthsSet = {};
+
+    allResults.forEach(function(item) {
+      var maNV = item.maNV || '';
+      var tenNV = item.tenNV || '';
+      var key = maNV + '_' + tenNV;
+
+      if (!pivotMap[key]) {
+        pivotMap[key] = {
+          maNV: maNV,
+          tenNV: tenNV,
+          values: {} // { 'T1.2026': 85.5, ... }
+        };
+      }
+
+      var months = parsePeriodToMonths(item.kyNT);
+      var ratioVal = 0;
+      if (item.chamJobDuKien && item.chamJobDuKien > 0) {
+        ratioVal = (item.hieuSuatThanhToan / item.chamJobDuKien) * 100;
+      }
+
+      months.forEach(function(m) {
+        pivotMap[key].values[m] = ratioVal;
+        allMonthsSet[m] = true;
+      });
+    });
+
+    // Sắp xếp các cột tháng tăng dần theo thời gian (ví dụ T1.2026 -> T2.2026)
+    var sortedMonths = Object.keys(allMonthsSet).sort(function(a, b) {
+      var aParts = a.replace('T', '').split('.');
+      var bParts = b.replace('T', '').split('.');
+      if (aParts.length < 2 || bParts.length < 2) return a.localeCompare(b);
+      
+      var aYear = parseInt(aParts[1]);
+      var bYear = parseInt(bParts[1]);
+      if (aYear !== bYear) return aYear - bYear;
+      
+      return parseInt(aParts[0]) - parseInt(bParts[0]);
+    });
+
+    var rows = Object.values(pivotMap);
+    return {
+      months: sortedMonths,
+      rows: rows
+    };
+  }
+
+  function renderPivotTable() {
+    var pivotHeader = document.getElementById('pivotHeader');
+    var pivotBody = document.getElementById('pivotBody');
+    
+    var data = getPivotData();
+    var months = data.months;
+    var rows = data.rows;
+
+    // Render Headers
+    var headerHtml = '<tr><th>STT</th><th>Mã NV</th><th>Tên nhân sự</th>';
+    months.forEach(function(m) {
+      headerHtml += '<th style="text-align: right; color: #a855f7;">' + escapeHtml(m) + '</th>';
+    });
+    headerHtml += '</tr>';
+    pivotHeader.innerHTML = headerHtml;
+
+    // Render Rows
+    var bodyHtml = '';
+    if (rows.length === 0) {
+      bodyHtml = '<tr><td colspan="' + (3 + months.length) + '" style="text-align:center; padding:20px;">Không có dữ liệu Pivot.</td></tr>';
+    } else {
+      rows.forEach(function(r, idx) {
+        bodyHtml += '<tr>' +
+          '<td>' + (idx + 1) + '</td>' +
+          '<td>' + escapeHtml(r.maNV) + '</td>' +
+          '<td>' + escapeHtml(r.tenNV) + '</td>';
+        
+        months.forEach(function(m) {
+          var val = r.values[m];
+          var valText = (val !== undefined) ? val.toFixed(1) + '%' : '-';
+          var styleStr = (val !== undefined) ? 'font-weight: 600; color: #c084fc;' : 'color: var(--text-dim);';
+          bodyHtml += '<td class="num-cell" style="' + styleStr + '">' + valText + '</td>';
+        });
+        
+        bodyHtml += '</tr>';
+      });
+    }
+    pivotBody.innerHTML = bodyHtml;
+  }
+
+  function downloadExcel() {
+    if (allResults.length === 0) return;
+    
+    // 1. Tạo Sheet 1: Tổng hợp kết quả
+    var formattedData = allResults.map(function(item, idx) {
+      var ratioVal = 0;
+      if (item.chamJobDuKien && item.chamJobDuKien > 0) {
+        ratioVal = (item.hieuSuatThanhToan / item.chamJobDuKien) * 100;
+      }
+      return {
+        'STT': idx + 1,
+        'Mã NV': item.maNV || '',
+        'Tên nhân sự': item.tenNV || '',
+        'Kỳ NT': item.kyNT || '',
+        'Khối': item.khoi || '',
+        'Lương Target': item.luongTarget || 0,
+        'Hiệu suất dự kiến': item.chamJobDuKien || 0,
+        'HS Thực Thanh Toán': item.hieuSuatThanhToan || 0,
+        'Tỷ lệ (%)': ratioVal > 0 ? ratioVal.toFixed(1) + '%' : '0%'
+      };
+    });
+
+    // 2. Tạo Sheet 2: Đối chiếu kiểm tra sót dữ liệu
+    var validationData = [];
+    if (Array.isArray(uploadedCriteria) && uploadedCriteria.length > 0) {
+      validationData = uploadedCriteria.map(function(crit, idx) {
+        var key = String(crit.maNV).toLowerCase().trim();
+        var matches = allResults.filter(function(r) {
+          return String(r.maNV).toLowerCase().trim() === key;
+        });
+
+        var status = '';
+        var details = '';
+        var tenNhanSu = '';
+
+        if (matches.length > 0) {
+          tenNhanSu = matches[0].tenNV || '';
+          status = '🟢 Khớp dữ liệu (' + matches.length + ' dòng)';
+          var periods = matches.map(function(m) { return m.kyNT; }).join(', ');
+          details = 'Tìm thấy ở kỳ: ' + periods;
+        } else {
+          status = '🔴 Không tìm thấy';
+          details = 'Không có dòng dữ liệu nào khớp mã NV và thuộc khoảng kỳ lọc (' + crit.tuKy + ' -> ' + crit.denKy + ')';
+        }
+
+        return {
+          'STT': idx + 1,
+          'Mã NV cần tìm': crit.maNV,
+          'Tên nhân sự quét được': tenNhanSu || 'N/A',
+          'Từ Kỳ': crit.tuKy,
+          'Đến Kỳ': crit.denKy,
+          'Trạng thái đối chiếu': status,
+          'Thông tin chi tiết': details
+        };
+      });
+    }
+
+    // 3. Tạo Sheet 3: Bảng Pivot tỷ lệ % theo tháng
+    var pivotInfo = getPivotData();
+    var pivotExcelData = pivotInfo.rows.map(function(r, idx) {
+      var rowObj = {
+        'STT': idx + 1,
+        'Mã NV': r.maNV,
+        'Tên nhân sự': r.tenNV
+      };
+      
+      pivotInfo.months.forEach(function(m) {
+        var val = r.values[m];
+        rowObj[m] = (val !== undefined) ? Number(val.toFixed(1)) / 100 : ''; // Ghi dạng số để định dạng % trong Excel
+      });
+      return rowObj;
+    });
+
+    var wb = XLSX.utils.book_new();
+    
+    // Append Sheet 1
+    var wsResults = XLSX.utils.json_to_sheet(formattedData);
+    XLSX.utils.book_append_sheet(wb, wsResults, "TongHop_KetQua");
+    
+    // Append Sheet 2
+    if (validationData.length > 0) {
+      var wsVal = XLSX.utils.json_to_sheet(validationData);
+      XLSX.utils.book_append_sheet(wb, wsVal, "DoiChieu_QuetData");
+    }
+
+    // Append Sheet 3 (Pivot)
+    if (pivotExcelData.length > 0) {
+      var wsPivot = XLSX.utils.json_to_sheet(pivotExcelData);
+      
+      // Định dạng kiểu hiển thị % trong các cột tháng của Excel
+      var range = XLSX.utils.decode_range(wsPivot['!ref']);
+      for (var col = 3; col <= range.e.c; col++) {
+        for (var row = 1; row <= range.e.r; row++) {
+          var cellRef = XLSX.utils.encode_cell({ r: row, c: col });
+          var cell = wsPivot[cellRef];
+          if (cell && cell.v !== '') {
+            cell.z = '0.0%'; // Format Excel dạng phần trăm có 1 chữ số thập phân
+          }
+        }
+      }
+      
+      XLSX.utils.book_append_sheet(wb, wsPivot, "Pivot_TyLe");
+    }
+
+    XLSX.writeFile(wb, "TongHop_Luong_BU_" + new Date().toISOString().slice(0,10) + ".xlsx");
+  }
+
+  function showCachedResults() {
+    if (allResults.length > 0) {
+      renderResultsModal();
+    } else {
+      alert('Chưa có kết quả quét nào được lưu trong phiên hiện tại.');
+    }
+  }
+
+  function formatMoney(val) {
+    if (!val || isNaN(val)) return '0';
+    return Number(val).toLocaleString('vi-VN');
+  }
+
+  function closeResults() {
+    document.getElementById('resultsModal').style.display = 'none';
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+</script>
+
+</body>
+</html>
