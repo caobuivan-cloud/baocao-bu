@@ -67,4 +67,4 @@ npx clasp open
 
 ---
 
-*Last updated: 2026-08-06 | v1.0.0*
+*Last updated: 2026-08-07 | v1.0.0*

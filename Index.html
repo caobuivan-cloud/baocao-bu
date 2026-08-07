@@ -992,76 +992,160 @@
 
     var progressSection = document.getElementById('progressSection');
     progressSection.style.display = 'block';
+    document.getElementById('progressStatus').innerText = 'Đang kiểm tra chỉ mục tab Cached...';
 
-    var batches = [];
-    for (var i = 0; i < masterUrls.length; i += BATCH_SIZE) {
-      batches.push(masterUrls.slice(i, i + BATCH_SIZE));
-    }
+    // Gọi server để lọc danh sách URLs từ tab Cached trước khi chia batch
+    google.script.run
+      .withSuccessHandler(function(targetUrls) {
+        var urlsToProcess = (Array.isArray(targetUrls) && targetUrls.length > 0) ? targetUrls : [];
 
-    // Cơ chế Parallel execution điều phối concurrency limit
-    var activeWorkers = 0;
-    var nextBatchIndex = 0;
-    var totalBatches = batches.length;
-    var completedBatches = 0;
-
-    var scanErrors = [];
-
-    function updateProgress() {
-      var percent = Math.round((completedBatches / totalBatches) * 100);
-      document.getElementById('progressFill').style.width = percent + '%';
-      document.getElementById('progressPercent').innerText = percent + '%';
-      var statusText = 'Đang quét... Hoàn thành ' + completedBatches + '/' + totalBatches + ' đợt';
-      if (scanErrors.length > 0) {
-        statusText += ' (Lỗi quét ' + scanErrors.length + ' link)';
-      }
-      document.getElementById('progressStatus').innerText = statusText;
-    }
-
-    function sendNextRequest() {
-      if (nextBatchIndex >= totalBatches) {
-        if (activeWorkers === 0) {
-          finishScan(scanErrors);
+        if (urlsToProcess.length === 0) {
+          document.getElementById('progressStatus').innerText = 'Hoàn thành 100%: Không tìm thấy dữ liệu nhân sự tương ứng trong các Sheet.';
+          document.getElementById('progressFill').style.width = '100%';
+          document.getElementById('progressPercent').innerText = '100%';
+          finishScan([]);
+          return;
         }
-        return;
-      }
 
-      var currentIdx = nextBatchIndex;
-      nextBatchIndex++;
-      activeWorkers++;
+        var batches = [];
+        for (var i = 0; i < urlsToProcess.length; i += BATCH_SIZE) {
+          batches.push(urlsToProcess.slice(i, i + BATCH_SIZE));
+        }
 
-      google.script.run
-        .withSuccessHandler(function(response) {
-          activeWorkers--;
-          completedBatches++;
-          if (response && response.success) {
-            if (response.results) {
-              allResults = allResults.concat(response.results);
-            }
-            if (response.errors && response.errors.length > 0) {
-              scanErrors = scanErrors.concat(response.errors);
-            }
+        // Cơ chế Parallel execution điều phối concurrency limit
+        var activeWorkers = 0;
+        var nextBatchIndex = 0;
+        var totalBatches = batches.length;
+        var completedBatches = 0;
+
+        var scanErrors = [];
+
+        function updateProgress() {
+          var percent = Math.round((completedBatches / totalBatches) * 100);
+          document.getElementById('progressFill').style.width = percent + '%';
+          document.getElementById('progressPercent').innerText = percent + '%';
+          var statusText = 'Đang quét... Hoàn thành ' + completedBatches + '/' + totalBatches + ' đợt (' + urlsToProcess.length + ' Sheet URLs đã lọc)';
+          if (scanErrors.length > 0) {
+            statusText += ' (Lỗi quét ' + scanErrors.length + ' link)';
           }
-          updateProgress();
-          // Thêm giãn cách 1500ms trước khi gửi request tiếp theo để giãn tải cho API Google
-          setTimeout(sendNextRequest, 1500);
-        })
-        .withFailureHandler(function(err) {
-          activeWorkers--;
-          completedBatches++;
-          console.error('Batch error at index ' + currentIdx + ':', err);
-          batches[currentIdx].forEach(function(url) {
-            scanErrors.push({ url: url, error: err.message || err.toString() });
-          });
-          updateProgress();
-          setTimeout(sendNextRequest, 1500);
-        })
-        .processSheetBatch(batches[currentIdx], uploadedCriteria);
-    }
+          document.getElementById('progressStatus').innerText = statusText;
+        }
 
-    // Kích hoạt ban đầu tối đa MAX_CONCURRENT luồng song song
-    for (var w = 0; w < Math.min(MAX_CONCURRENT, totalBatches); w++) {
-      sendNextRequest();
-    }
+        function sendNextRequest() {
+          if (nextBatchIndex >= totalBatches) {
+            if (activeWorkers === 0) {
+              finishScan(scanErrors);
+            }
+            return;
+          }
+
+          var currentIdx = nextBatchIndex;
+          nextBatchIndex++;
+          activeWorkers++;
+
+          google.script.run
+            .withSuccessHandler(function(response) {
+              activeWorkers--;
+              completedBatches++;
+              if (response && response.success) {
+                if (response.results) {
+                  allResults = allResults.concat(response.results);
+                }
+                if (response.errors && response.errors.length > 0) {
+                  scanErrors = scanErrors.concat(response.errors);
+                }
+              }
+              updateProgress();
+              setTimeout(sendNextRequest, 1500);
+            })
+            .withFailureHandler(function(err) {
+              activeWorkers--;
+              completedBatches++;
+              console.error('Batch error at index ' + currentIdx + ':', err);
+              batches[currentIdx].forEach(function(url) {
+                scanErrors.push({ url: url, error: err.message || err.toString() });
+              });
+              updateProgress();
+              setTimeout(sendNextRequest, 1500);
+            })
+            .processSheetBatch(batches[currentIdx], uploadedCriteria);
+        }
+
+        // Kích hoạt ban đầu tối đa MAX_CONCURRENT luồng song song
+        for (var w = 0; w < Math.min(MAX_CONCURRENT, totalBatches); w++) {
+          sendNextRequest();
+        }
+      })
+      .withFailureHandler(function(err) {
+        console.error('Lỗi khi tra cứu tab Cached, fallback dùng masterUrls:', err);
+        // Fallback dùng toàn bộ masterUrls nếu lỗi tra cứu cache
+        var batches = [];
+        for (var i = 0; i < masterUrls.length; i += BATCH_SIZE) {
+          batches.push(masterUrls.slice(i, i + BATCH_SIZE));
+        }
+
+        var activeWorkers = 0;
+        var nextBatchIndex = 0;
+        var totalBatches = batches.length;
+        var completedBatches = 0;
+        var scanErrors = [];
+
+        function updateProgress() {
+          var percent = Math.round((completedBatches / totalBatches) * 100);
+          document.getElementById('progressFill').style.width = percent + '%';
+          document.getElementById('progressPercent').innerText = percent + '%';
+          var statusText = 'Đang quét... Hoàn thành ' + completedBatches + '/' + totalBatches + ' đợt';
+          if (scanErrors.length > 0) {
+            statusText += ' (Lỗi quét ' + scanErrors.length + ' link)';
+          }
+          document.getElementById('progressStatus').innerText = statusText;
+        }
+
+        function sendNextRequest() {
+          if (nextBatchIndex >= totalBatches) {
+            if (activeWorkers === 0) {
+              finishScan(scanErrors);
+            }
+            return;
+          }
+
+          var currentIdx = nextBatchIndex;
+          nextBatchIndex++;
+          activeWorkers++;
+
+          google.script.run
+            .withSuccessHandler(function(response) {
+              activeWorkers--;
+              completedBatches++;
+              if (response && response.success) {
+                if (response.results) {
+                  allResults = allResults.concat(response.results);
+                }
+                if (response.errors && response.errors.length > 0) {
+                  scanErrors = scanErrors.concat(response.errors);
+                }
+              }
+              updateProgress();
+              setTimeout(sendNextRequest, 1500);
+            })
+            .withFailureHandler(function(err) {
+              activeWorkers--;
+              completedBatches++;
+              console.error('Batch error at index ' + currentIdx + ':', err);
+              batches[currentIdx].forEach(function(url) {
+                scanErrors.push({ url: url, error: err.message || err.toString() });
+              });
+              updateProgress();
+              setTimeout(sendNextRequest, 1500);
+            })
+            .processSheetBatch(batches[currentIdx], uploadedCriteria);
+        }
+
+        for (var w = 0; w < Math.min(MAX_CONCURRENT, totalBatches); w++) {
+          sendNextRequest();
+        }
+      })
+      .getFilteredSheetUrlsFromCached(uploadedCriteria);
   }
 
   function updateActionButtonsState(isScanning) {

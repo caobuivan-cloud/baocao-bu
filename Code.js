@@ -1,12 +1,4 @@
 /**
- * FILE CONTRACT: Code.js
- * - Trách nhiệm: Đảm nhận toàn bộ xử lý phía server của Google Apps Script (doGet, data fetching, snapshot mapping, caching, export).
- * - Key Methods: buildAndSaveEmployeeSheetCache, processSheetBatch, mapSnapshotsToResults, exportToSpreadsheet.
- * - Invariants: Sử dụng Sheets API v4 (Sheets.Spreadsheets.Values.get) với Auto-Retry & Fallback sheet name để tránh quota limit.
- * - Caching Strategy: Master Spreadsheet tab `Cached` lưu trữ danh sách mã NV duy nhất & Sheet ID tương ứng.
- */
-
-/**
  * Phục vụ giao diện Web App khi truy cập URL
  */
 function doGet() {
@@ -68,6 +60,76 @@ function getSheetUrlsFromMasterList() {
     Logger.log('Error fetching master list: ' + err.toString());
     throw new Error('Không thể tải danh sách link từ file Master: ' + err.message);
   }
+}
+
+/**
+ * Lọc danh sách Google Sheet URLs từ tab "Cached" của Master Sheet dựa trên danh sách điều kiện/mã nhân sự.
+ * Nếu không có targetCriteria hoặc tab Cached rỗng/chưa khởi tạo -> Fallback gọi getSheetUrlsFromMasterList().
+ * Nếu tab Cached có dữ liệu nhưng không khớp Mã NV -> Trả về mảng rỗng [] (Fast-Return).
+ * @param {Array<Object>} targetCriteria - Danh sách điều kiện [{ maNV: '106332', ... }]
+ * @return {Array<string>} Mảng danh sách các Google Sheet URLs hợp lệ đã được lọc
+ */
+function getFilteredSheetUrlsFromCached(targetCriteria) {
+  // 1. Kiểm tra xem người dùng có lọc theo Mã nhân sự hay không
+  var targetMaNVSet = {};
+  var hasFilter = false;
+
+  if (Array.isArray(targetCriteria) && targetCriteria.length > 0) {
+    targetCriteria.forEach(function(item) {
+      if (item && item.maNV) {
+        var cleanMa = String(item.maNV).trim().toLowerCase();
+        if (cleanMa) {
+          targetMaNVSet[cleanMa] = true;
+          hasFilter = true;
+        }
+      }
+    });
+  }
+
+  // Nếu không có filter mã NV nào -> Quét toàn bộ URLs từ tab List
+  if (!hasFilter) {
+    Logger.log('[FILTER CACHE] Không có điều kiện lọc Mã NV -> Fallback đọc toàn bộ tab List.');
+    return getSheetUrlsFromMasterList();
+  }
+
+  var masterId = '1ndUZDMGsd2oiL5O-FQtNn9Nq23HVKLDsx9CUWvBMeek';
+  var responseRange = null;
+
+  try {
+    // Đọc 1 call duy nhất từ Advanced Sheets API để tối ưu tốc độ (<300ms)
+    responseRange = Sheets.Spreadsheets.Values.get(masterId, 'Cached!A1:E');
+  } catch (err) {
+    Logger.log('[FILTER CACHE WARNING] Không thể đọc tab Cached bằng Sheets API: ' + err.toString() + ' -> Fallback đọc tab List.');
+    return getSheetUrlsFromMasterList();
+  }
+
+  if (!responseRange || !responseRange.values || responseRange.values.length < 2) {
+    Logger.log('[FILTER CACHE WARNING] Tab Cached rỗng hoặc chưa tạo -> Fallback đọc tab List.');
+    return getSheetUrlsFromMasterList();
+  }
+
+  var values = responseRange.values;
+  // Cột B (index 1) = Spreadsheet ID, Cột C (index 2) = URL Google Sheet, Cột D (index 3) = Mã nhân sự
+  var matchedUrlSet = {};
+  var matchedUrls = [];
+
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    if (!row || row.length < 4) continue;
+
+    var url = row[2] ? String(row[2]).trim() : '';
+    var maNV = row[3] ? String(row[3]).trim().toLowerCase() : '';
+
+    if (maNV && targetMaNVSet[maNV] && url) {
+      if (!matchedUrlSet[url]) {
+        matchedUrlSet[url] = true;
+        matchedUrls.push(url);
+      }
+    }
+  }
+
+  Logger.log('[FILTER CACHE SUCCESS] Đã lọc từ Cached: Tìm thấy ' + matchedUrls.length + ' Sheet URLs khớp với danh sách Mã NV tra cứu.');
+  return matchedUrls;
 }
 
 /**
@@ -236,7 +298,7 @@ function updateCachedSheetInMaster(extractedResults) {
 /**
  * Entrypoint: Đọc toàn bộ URL từ tab List của Master Sheet, trích xuất Mã NV & Sheet ID, rồi lưu vào tab Cached.
  */
-function buildAndSaveEmployeeSheetCache() {
+function code_getCached() {
   Logger.log('[BUILD CACHE] Bắt đầu quá trình quét danh sách URL từ tab List...');
   var urls = getSheetUrlsFromMasterList();
   Logger.log('[BUILD CACHE] Tìm thấy ' + urls.length + ' URL hợp lệ.');
@@ -1108,6 +1170,28 @@ function test_exportToSpreadsheet_mock() {
   } catch (e) {
     Logger.log("Export test error: " + e.toString());
   }
+}
+
+/**
+ * Hàm kiểm thử nhanh helper function getFilteredSheetUrlsFromCached
+ */
+function test_getFilteredSheetUrlsFromCached() {
+  Logger.log('=== TEST 1: Tra cứu mã nhân sự tồn tại trong Cached (106332, 106677) ===');
+  var testCriteria1 = [
+    { maNV: '106332' },
+    { maNV: '106677' }
+  ];
+  var urls1 = getFilteredSheetUrlsFromCached(testCriteria1);
+  Logger.log('Kết quả Test 1: Lọc ra ' + urls1.length + ' URL(s): ' + JSON.stringify(urls1));
+
+  Logger.log('=== TEST 2: Tra cứu mã nhân sự KHÔNG tồn tại trong Cached (000000_NOT_EXIST) ===');
+  var testCriteria2 = [{ maNV: '000000_NOT_EXIST' }];
+  var urls2 = getFilteredSheetUrlsFromCached(testCriteria2);
+  Logger.log('Kết quả Test 2 (Fast Return): Lọc ra ' + urls2.length + ' URL(s): ' + JSON.stringify(urls2));
+
+  Logger.log('=== TEST 3: Không truyền điều kiện lọc Mã NV (Fallback tab List) ===');
+  var urls3 = getFilteredSheetUrlsFromCached([]);
+  Logger.log('Kết quả Test 3 (Fallback List): Lọc ra ' + urls3.length + ' URL(s).');
 }
 
 

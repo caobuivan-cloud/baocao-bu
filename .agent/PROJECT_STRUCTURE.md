@@ -1,7 +1,7 @@
 # Project Structure - Baocao-BU-webapp
 
 > Tạo ngày: 2026-08-06
-> Cập nhật gần nhất: 2026-08-06
+> Cập nhật gần nhất: 2026-08-07
 > Mục đích: Lưu snapshot cấu trúc codebase để AI có thể onboard và resume nhanh.
 
 ---
@@ -15,6 +15,9 @@ Baocao-BU-webapp/
 |   |-- KNOWLEDGE_BASE.md
 |   |-- PROJECT_STRUCTURE.md
 |   |-- skills/
+|   |-- history/
+|       |-- features/
+|           |-- 2026-08-07-filter-urls-by-cached-employee-codes/
 |-- .clasp.json
 |-- appsscript.json
 |-- Code.js
@@ -26,7 +29,7 @@ Baocao-BU-webapp/
 | Loại | File/Path | Vai trò | Ghi chú |
 |------|-----------|---------|---------|
 | Frontend | `Index.html` | UI web application | Gồm HTML, Inline CSS, Client JS |
-| Backend | `Code.js` | Apps Script Server-side | Chứa `doGet()`, endpoints API, xử lý kết nối Google Sheets |
+| Backend | `Code.js` | Apps Script Server-side | Chứa `doGet()`, endpoints API, tra cứu index tab Cached & tổng hợp dữ liệu Google Sheets |
 | Apps Script Manifest | `appsscript.json` | Cấu hình Runtime & App | Runtime V8, Timezone Asia/Bangkok |
 | Clasp Config | `.clasp.json` | Kết nối Apps Script Cloud | Chứa Script ID để push/pull code |
 
@@ -34,8 +37,8 @@ Baocao-BU-webapp/
 
 | Module/Service | Path | Trách nhiệm | Phụ thuộc chính |
 |----------------|------|-------------|------------------|
-| [Server Backend] | `Code.js` | Phục vụ Web App request, tổng hợp dữ liệu lương/đơn vị từ Google Spreadsheets | `SpreadsheetApp`, `HtmlService` |
-| [Client Frontend] | `Index.html` | Hiển thị giao diện báo cáo, dán mã NV đa phân cách, chọn kỳ nghiệm thu (Tháng/Năm) và gọi hàm server qua `google.script.run` | Google Apps Script Client API |
+| [Server Backend] | `Code.js` | Phục vụ Web App request, lọc URLs qua chỉ mục tab Cached, tổng hợp dữ liệu lương/đơn vị từ Google Spreadsheets | `SpreadsheetApp`, `HtmlService`, `Sheets API` |
+| [Client Frontend] | `Index.html` | Hiển thị giao diện báo cáo, dán mã NV đa phân cách, tra cứu URLs đã lọc từ server và thực thi quét dữ liệu song song | Google Apps Script Client API |
 
 ## 4. Config / Infra quan trọng
 
