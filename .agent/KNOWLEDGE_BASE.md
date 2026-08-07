@@ -18,4 +18,4 @@ Lưu trữ những **quyết định kiến trúc** quan trọng và **lý do ch
 
 ## Ongoing Decisions
 
-*(Chưa có quyết định bổ sung)*
+- [2026-08-07] **Two-Step Processing for Large Data Aggregation**: Tách quy trình quét dữ liệu thô (Bước 1) và mapping snapshot nhân sự tập trung ở cuối (Bước 2). Why: Vượt qua giới hạn 100KB của CacheService trong GAS và giảm thiểu tối đa số lần kết nối mở file/API backend lặp lại, tối ưu hóa thời gian phản hồi của Web App.

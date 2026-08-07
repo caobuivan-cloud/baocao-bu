@@ -467,6 +467,11 @@
               <th>Tên nhân sự</th>
               <th>Kỳ NT</th>
               <th>Khối</th>
+              <th>BU</th>
+              <th>Phòng ban</th>
+              <th>Bộ phận</th>
+              <th>Nhóm/Team</th>
+              <th>Line nhân sự</th>
               <th style="text-align: right;">Lương Target</th>
               <th style="text-align: right;">Hiệu suất dự kiến</th>
               <th style="text-align: right;">HS Thực Thanh Toán</th>
@@ -688,23 +693,41 @@
   }
 
   function finishScan(scanErrors) {
-    document.getElementById('progressFill').style.width = '100%';
-    document.getElementById('progressPercent').innerText = '100%';
+    document.getElementById('progressStatus').innerText = 'Đang điền thông tin cơ cấu tổ chức...';
     
-    currentScanErrors = scanErrors || [];
-    
-    var statusText = 'Hoàn thành tổng hợp ' + allResults.length + ' bản ghi!';
-    if (currentScanErrors.length > 0) {
-      statusText += ' Cảnh báo: Sót ' + currentScanErrors.length + ' link bị lỗi quét.';
-      console.warn('Danh sách link bị sót:', currentScanErrors);
-    }
-    document.getElementById('progressStatus').innerText = statusText;
-    document.getElementById('btnRun').disabled = false;
-    
-    // Kích hoạt nút Xem lại kết quả
-    document.getElementById('btnReview').disabled = false;
+    google.script.run
+      .withSuccessHandler(function(mappedResults) {
+        if (Array.isArray(mappedResults)) {
+          allResults = mappedResults;
+        }
+        
+        document.getElementById('progressFill').style.width = '100%';
+        document.getElementById('progressPercent').innerText = '100%';
+        
+        currentScanErrors = scanErrors || [];
+        
+        var statusText = 'Hoàn thành tổng hợp ' + allResults.length + ' bản ghi!';
+        if (currentScanErrors.length > 0) {
+          statusText += ' Cảnh báo: Sót ' + currentScanErrors.length + ' link bị lỗi quét.';
+          console.warn('Danh sách link bị sót:', currentScanErrors);
+        }
+        document.getElementById('progressStatus').innerText = statusText;
+        document.getElementById('btnRun').disabled = false;
+        document.getElementById('btnReview').disabled = false;
 
-    renderResultsModal();
+        renderResultsModal();
+      })
+      .withFailureHandler(function(err) {
+        console.error('Lỗi mapping snapshot:', err);
+        document.getElementById('progressFill').style.width = '100%';
+        document.getElementById('progressPercent').innerText = '100%';
+        document.getElementById('progressStatus').innerText = 'Hoàn thành (Lỗi nạp cơ cấu tổ chức: ' + err.message + ')';
+        document.getElementById('btnRun').disabled = false;
+        document.getElementById('btnReview').disabled = false;
+        
+        renderResultsModal();
+      })
+      .mapSnapshotsToResults(allResults);
   }
 
   function renderResultsModal() {
@@ -712,7 +735,7 @@
     var html = '';
 
     if (allResults.length === 0) {
-      html = '<tr><td colspan="10" style="text-align:center; padding: 20px;">Không tìm thấy dữ liệu phù hợp.</td></tr>';
+      html = '<tr><td colspan="15" style="text-align:center; padding: 20px;">Không tìm thấy dữ liệu phù hợp.</td></tr>';
     } else {
       allResults.forEach(function(item, idx) {
         // Tính tỷ lệ %: Thực thanh toán / Dự kiến
@@ -728,6 +751,11 @@
           '<td>' + escapeHtml(item.tenNV) + '</td>' +
           '<td>' + escapeHtml(item.kyNT) + '</td>' +
           '<td>' + escapeHtml(item.khoi) + '</td>' +
+          '<td>' + escapeHtml(item.bu || '') + '</td>' +
+          '<td>' + escapeHtml(item.phongBan || '') + '</td>' +
+          '<td>' + escapeHtml(item.boPhan || '') + '</td>' +
+          '<td>' + escapeHtml(item.nhomTeam || '') + '</td>' +
+          '<td>' + escapeHtml(item.lineNS || '') + '</td>' +
           '<td class="num-cell">' + formatMoney(item.luongTarget) + '</td>' +
           '<td class="num-cell">' + formatMoney(item.chamJobDuKien) + '</td>' +
           '<td class="num-cell">' + formatMoney(item.hieuSuatThanhToan) + '</td>' +
@@ -824,6 +852,12 @@
         pivotMap[key] = {
           maNV: maNV,
           tenNV: tenNV,
+          khoi: item.khoi || '',
+          bu: item.bu || '',
+          phongBan: item.phongBan || '',
+          boPhan: item.boPhan || '',
+          nhomTeam: item.nhomTeam || '',
+          lineNS: item.lineNS || '',
           values: {} // { 'T1.2026': 85.5, ... }
         };
       }
@@ -869,7 +903,7 @@
     var rows = data.rows;
 
     // Render Headers
-    var headerHtml = '<tr><th>STT</th><th>Mã NV</th><th>Tên nhân sự</th>';
+    var headerHtml = '<tr><th>STT</th><th>Mã NV</th><th>Tên nhân sự</th><th>Khối</th><th>BU</th><th>Phòng ban</th><th>Bộ phận</th><th>Nhóm/Team</th><th>Line nhân sự</th>';
     months.forEach(function(m) {
       headerHtml += '<th style="text-align: right; color: #a855f7;">' + escapeHtml(m) + '</th>';
     });
@@ -879,13 +913,19 @@
     // Render Rows
     var bodyHtml = '';
     if (rows.length === 0) {
-      bodyHtml = '<tr><td colspan="' + (3 + months.length) + '" style="text-align:center; padding:20px;">Không có dữ liệu Pivot.</td></tr>';
+      bodyHtml = '<tr><td colspan="' + (9 + months.length) + '" style="text-align:center; padding:20px;">Không có dữ liệu Pivot.</td></tr>';
     } else {
       rows.forEach(function(r, idx) {
         bodyHtml += '<tr>' +
           '<td>' + (idx + 1) + '</td>' +
           '<td>' + escapeHtml(r.maNV) + '</td>' +
-          '<td>' + escapeHtml(r.tenNV) + '</td>';
+          '<td>' + escapeHtml(r.tenNV) + '</td>' +
+          '<td>' + escapeHtml(r.khoi || '') + '</td>' +
+          '<td>' + escapeHtml(r.bu || '') + '</td>' +
+          '<td>' + escapeHtml(r.phongBan || '') + '</td>' +
+          '<td>' + escapeHtml(r.boPhan || '') + '</td>' +
+          '<td>' + escapeHtml(r.nhomTeam || '') + '</td>' +
+          '<td>' + escapeHtml(r.lineNS || '') + '</td>';
         
         months.forEach(function(m) {
           var val = r.values[m];
@@ -915,6 +955,11 @@
         'Tên nhân sự': item.tenNV || '',
         'Kỳ NT': item.kyNT || '',
         'Khối': item.khoi || '',
+        'BU': item.bu || '',
+        'Phòng ban': item.phongBan || '',
+        'Bộ phận': item.boPhan || '',
+        'Nhóm/Team': item.nhomTeam || '',
+        'Line nhân sự': item.lineNS || '',
         'Lương Target': item.luongTarget || 0,
         'Hiệu suất dự kiến': item.chamJobDuKien || 0,
         'HS Thực Thanh Toán': item.hieuSuatThanhToan || 0,
@@ -963,7 +1008,13 @@
       var rowObj = {
         'STT': idx + 1,
         'Mã NV': r.maNV,
-        'Tên nhân sự': r.tenNV
+        'Tên nhân sự': r.tenNV,
+        'Khối': r.khoi || '',
+        'BU': r.bu || '',
+        'Phòng ban': r.phongBan || '',
+        'Bộ phận': r.boPhan || '',
+        'Nhóm/Team': r.nhomTeam || '',
+        'Line nhân sự': r.lineNS || ''
       };
       
       pivotInfo.months.forEach(function(m) {
@@ -989,9 +1040,9 @@
     if (pivotExcelData.length > 0) {
       var wsPivot = XLSX.utils.json_to_sheet(pivotExcelData);
       
-      // Định dạng kiểu hiển thị % trong các cột tháng của Excel
+      // Định dạng kiểu hiển thị % trong các cột tháng của Excel (tháng bắt đầu từ cột thứ 10 - index 9)
       var range = XLSX.utils.decode_range(wsPivot['!ref']);
-      for (var col = 3; col <= range.e.c; col++) {
+      for (var col = 9; col <= range.e.c; col++) {
         for (var row = 1; row <= range.e.r; row++) {
           var cellRef = XLSX.utils.encode_cell({ r: row, c: col });
           var cell = wsPivot[cellRef];

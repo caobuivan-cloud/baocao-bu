@@ -157,40 +157,7 @@ function processSheetBatch(urls, targetCriteria) {
   var results = [];
   var errors = [];
 
-  var nhanSuMap = {};
-  var nhanSuLatestMap = {};
-  var localSnapshotCache = {};
 
-  function ensureSnapshotLoaded(thang) {
-    var canonical = pgReport_canonicalizeMonth(thang);
-    if (!canonical || canonical.startsWith('Q') || localSnapshotCache[canonical]) {
-      return;
-    }
-    try {
-      var data = getSnapshotEmployeesDetail(canonical, false) || [];
-      localSnapshotCache[canonical] = data;
-      
-      data.forEach(function(row) {
-        var maNS = String(row[6] || '').trim();
-        if (!maNS) return;
-        
-        var nhanSuInfo = {
-          Khoi: row[2] || '',
-          PhongBan: row[3] || '',
-          NhomTeam: row[4] || '',
-          LineNS: row[5] || '',
-          BU: row[9] || '',
-          BoPhan: row[10] || ''
-        };
-        
-        nhanSuMap[canonical + '||' + maNS] = nhanSuInfo;
-        nhanSuLatestMap[maNS] = nhanSuInfo;
-      });
-    } catch (e) {
-      console.log("[WARNING] Không thể nạp snapshot cho tháng " + canonical + ": " + e.message);
-      localSnapshotCache[canonical] = [];
-    }
-  }
 
   // Chuẩn bị danh sách filter theo Mã nhân sự & khoảng Kỳ nghiệm thu đã mở rộng
   var criteriaMap = {};
@@ -306,7 +273,7 @@ function processSheetBatch(urls, targetCriteria) {
         }
       }
 
-      // Duyệt từ dòng 5 (index 4) trở đi
+      // Duyệt qua các dòng dữ liệu từ dòng 5 (index 4) trở đi
       for (var r = 4; r < values.length; r++) {
         var row = values[r];
         if (!row || row.length === 0) continue;
@@ -340,34 +307,6 @@ function processSheetBatch(urls, targetCriteria) {
           if (!matchedPeriod) continue; // Không khớp Kỳ nghiệm thu
         }
 
-        // Nạp snapshot cho kỳ nghiệm thu hiện tại (hoặc các tháng thuộc Quý hiện tại để lấy thông tin mới nhất)
-        if (kyNTVal) {
-          var normalizedKyNT = kyNTVal.toUpperCase().trim();
-          if (normalizedKyNT.startsWith('Q')) {
-            var subMonths = expandPeriodRange(kyNTVal, kyNTVal);
-            if (subMonths) {
-              for (var subMonth in subMonths) {
-                if (subMonth.toUpperCase().startsWith('T')) {
-                  ensureSnapshotLoaded(subMonth);
-                }
-              }
-            }
-          } else {
-            ensureSnapshotLoaded(kyNTVal);
-          }
-        }
-
-        // Tra cứu thông tin nhân sự từ snapshot
-        var searchKey = pgReport_canonicalizeMonth(kyNTVal) + '||' + maNVVal;
-        var nhanSuInfo = nhanSuMap[searchKey] || nhanSuLatestMap[maNVVal] || {
-          Khoi: (colIdx.khoi !== -1 && colIdx.khoi < row.length) ? String(row[colIdx.khoi] || '').trim() : '',
-          BU: '',
-          PhongBan: '',
-          BoPhan: '',
-          NhomTeam: '',
-          LineNS: ''
-        };
-
         // Tính tổng 5 cột thành phần dự kiến làm Hiệu suất dự kiến
         var hieuSuatDuKienVal = 0;
         hieuSuatDuKienVal += (colIdx.chamJobDuKien !== -1 && colIdx.chamJobDuKien < row.length) ? safeParseNumber(row[colIdx.chamJobDuKien]) : 0;
@@ -382,12 +321,12 @@ function processSheetBatch(urls, targetCriteria) {
           id: (colIdx.id !== -1 && colIdx.id < row.length) ? row[colIdx.id] : '',
           kyNT: kyNTVal,
           thangChiTra: (colIdx.thangChiTra !== -1 && colIdx.thangChiTra < row.length) ? row[colIdx.thangChiTra] : '',
-          khoi: nhanSuInfo.Khoi || ((colIdx.khoi !== -1 && colIdx.khoi < row.length) ? String(row[colIdx.khoi] || '').trim() : ''),
-          bu: nhanSuInfo.BU || '',
-          phongBan: nhanSuInfo.PhongBan || '',
-          boPhan: nhanSuInfo.BoPhan || '',
-          nhomTeam: nhanSuInfo.NhomTeam || '',
-          lineNS: nhanSuInfo.LineNS || '',
+          khoi: (colIdx.khoi !== -1 && colIdx.khoi < row.length) ? String(row[colIdx.khoi] || '').trim() : '',
+          bu: '',
+          phongBan: '',
+          boPhan: '',
+          nhomTeam: '',
+          lineNS: '',
           maNV: maNVVal,
           tenNV: (colIdx.tenNV !== -1 && colIdx.tenNV < row.length) ? row[colIdx.tenNV] : '',
           luongTarget: (colIdx.luongTarget !== -1 && colIdx.luongTarget < row.length) ? safeParseNumber(row[colIdx.luongTarget]) : 0,
@@ -407,6 +346,104 @@ function processSheetBatch(urls, targetCriteria) {
     errors: errors
   };
 }
+
+/**
+ * Điền thông tin cơ cấu tổ chức từ snapshot vào danh sách kết quả tổng hợp
+ * @param {Array<Object>} results - Danh sách kết quả thô từ quét lương
+ * @return {Array<Object>} Danh sách kết quả đã được điền đầy đủ cơ cấu tổ chức
+ */
+function mapSnapshotsToResults(results) {
+  if (!results || results.length === 0) return [];
+
+  var nhanSuMap = {};
+  var nhanSuLatestMap = {};
+  var loadedMonths = {};
+
+  // Hàm cục bộ để tải snapshot
+  function loadSnapshotForMonth(thang) {
+    var canonical = pgReport_canonicalizeMonth(thang);
+    if (!canonical || canonical.startsWith('Q') || loadedMonths[canonical]) {
+      return;
+    }
+    try {
+      var data = getSnapshotEmployeesDetail(canonical, false) || [];
+      loadedMonths[canonical] = true;
+      
+      data.forEach(function(row) {
+        var maNS = String(row[6] || '').trim();
+        if (!maNS) return;
+        
+        var nhanSuInfo = {
+          Khoi: row[2] || '',
+          PhongBan: row[3] || '',
+          NhomTeam: row[4] || '',
+          LineNS: row[5] || '',
+          BU: row[9] || '',
+          BoPhan: row[10] || ''
+        };
+        
+        nhanSuMap[canonical + '||' + maNS] = nhanSuInfo;
+        nhanSuLatestMap[maNS] = nhanSuInfo;
+      });
+    } catch (e) {
+      console.log("[WARNING] Không thể nạp snapshot cho tháng " + canonical + ": " + e.message);
+      loadedMonths[canonical] = true;
+    }
+  }
+
+  // Thu thập tất cả các kỳ nghiệm thu duy nhất trong kết quả trước để tránh lặp lại phép phân tích
+  var uniqueKys = {};
+  results.forEach(function(res) {
+    if (res.kyNT) {
+      uniqueKys[res.kyNT.toUpperCase().trim()] = true;
+    }
+  });
+
+  // Tải trước snapshot nhân viên cho toàn bộ các kỳ duy nhất này
+  for (var ky in uniqueKys) {
+    if (ky.startsWith('Q')) {
+      var subMonths = expandPeriodRange(ky, ky);
+      if (subMonths) {
+        for (var subMonth in subMonths) {
+          if (subMonth.toUpperCase().startsWith('T')) {
+            loadSnapshotForMonth(subMonth);
+          }
+        }
+      }
+    } else {
+      loadSnapshotForMonth(ky);
+    }
+  }
+
+  // Thực hiện mapping cho từng bản ghi kết quả
+  var periodToSnapshotMonthCache = {};
+  results.forEach(function(res) {
+    var kyNTVal = res.kyNT;
+    var maNVVal = res.maNV;
+
+    if (!kyNTVal || !maNVVal) return;
+
+    var cachedMonth = periodToSnapshotMonthCache[kyNTVal];
+    if (!cachedMonth) {
+      cachedMonth = pgReport_getSnapshotMonthForPeriod(kyNTVal);
+      periodToSnapshotMonthCache[kyNTVal] = cachedMonth;
+    }
+    var searchKey = cachedMonth + '||' + maNVVal;
+
+    var nhanSuInfo = nhanSuMap[searchKey] || nhanSuLatestMap[maNVVal];
+    if (nhanSuInfo) {
+      res.khoi = nhanSuInfo.Khoi || res.khoi;
+      res.bu = nhanSuInfo.BU || '';
+      res.phongBan = nhanSuInfo.PhongBan || '';
+      res.boPhan = nhanSuInfo.BoPhan || '';
+      res.nhomTeam = nhanSuInfo.NhomTeam || '';
+      res.lineNS = nhanSuInfo.LineNS || '';
+    }
+  });
+
+  return results;
+}
+
 
 function safeParseNumber(val) {
   if (val === null || val === undefined) return 0;
@@ -563,6 +600,23 @@ function pgReport_canonicalizeMonth(strThang) {
 }
 
 /**
+ * Quy đổi kỳ báo cáo thành tháng snapshot đại diện (e.g. Q1.2026 -> T3.2026)
+ */
+function pgReport_getSnapshotMonthForPeriod(period) {
+  if (!period) return '';
+  var clean = period.toString().trim().toUpperCase();
+  var matchQ = clean.match(/^[qQ](0?[1-4])\.(\d{4})$/);
+  if (matchQ) {
+    var quarter = parseInt(matchQ[1], 10);
+    var year = matchQ[2];
+    var month = quarter * 3;
+    return 'T' + month + '.' + year;
+  }
+  return pgReport_canonicalizeMonth(clean);
+}
+
+
+/**
  * Kiểm tra xem kỳ lương (đã chuẩn hóa) có lớn hơn hoặc bằng T6.2026 hay không
  */
 function pgReport_isFromJune2026(canonicalThang) {
@@ -653,13 +707,6 @@ function getSnapshotEmployeesDetailFromAPI(strThang, bypassCache) {
 function getSnapshotEmployeesDetail(strThang, bypassCache) {
   var canonicalThang = pgReport_canonicalizeMonth(strThang);
   
-  // Kiểm tra Emergency Override hoặc kỳ lương < T6.2026
-  var overrideProp = PropertiesService.getScriptProperties().getProperty('EMERGENCY_OVERRIDE_SNAPSHOT');
-  if (overrideProp === 'true' || !pgReport_isFromJune2026(canonicalThang)) {
-    console.log("[INFO] Month < T6.2026 or EMERGENCY_OVERRIDE_SNAPSHOT active. Fallback to old Sheets for month:", canonicalThang);
-    return getSnapshotEmployeesDetailOldSheets(canonicalThang);
-  }
-
   var cacheKey = "snapshot_emp_detail_v2_" + canonicalThang;
   var cache = CacheService.getScriptCache();
   var cachedData = null;
@@ -672,7 +719,6 @@ function getSnapshotEmployeesDetail(strThang, bypassCache) {
     }
   }
 
-  var rawData = [];
   if (cachedData) {
     try {
       console.log("[DEBUG] Cache hit for key:", cacheKey);
@@ -682,58 +728,65 @@ function getSnapshotEmployeesDetail(strThang, bypassCache) {
     }
   }
 
-  try {
-    rawData = getSnapshotEmployeesDetailFromAPI(canonicalThang, bypassCache);
-  } catch (err) {
-    console.log("[ERROR] API Error: " + err.message + ". Fallback to old Sheets.");
-    return getSnapshotEmployeesDetailOldSheets(canonicalThang);
+  var rawData = [];
+  var overrideProp = PropertiesService.getScriptProperties().getProperty('EMERGENCY_OVERRIDE_SNAPSHOT');
+  if (overrideProp === 'true' || !pgReport_isFromJune2026(canonicalThang)) {
+    console.log("[INFO] Month < T6.2026 or EMERGENCY_OVERRIDE_SNAPSHOT active. Fallback to old Sheets for month:", canonicalThang);
+    rawData = getSnapshotEmployeesDetailOldSheets(canonicalThang);
+  } else {
+    try {
+      var apiData = getSnapshotEmployeesDetailFromAPI(canonicalThang, bypassCache);
+      if (apiData && apiData.length > 0) {
+        // Mapping 12 fields to 15 columns
+        rawData = apiData.map(function(e) {
+          var targetCC = parseFloat(e.luong_target_cc) || 0;
+          var targetGT = parseFloat(e.luong_target_gt) || 0;
+          var luongTarget = targetCC > 0 ? targetCC : targetGT;
+
+          var row = [];
+          row[0] = ""; // ID
+          row[1] = e.thang || canonicalThang; // Tháng
+          row[2] = pgReport_abbreviateKhoi(e.khoi); // Khối
+          row[3] = e.phong_ban || ""; // Phòng ban
+          row[4] = e.nhom_team || ""; // Nhóm/Team
+          row[5] = e.line_nhan_su || ""; // Line nhân sự
+          row[6] = e.ma_nhan_su || ""; // Mã nhân sự
+          row[7] = e.ho_va_ten || ""; // Họ và tên
+          row[8] = luongTarget; // Lương target
+          row[9] = e.bu || ""; // BU
+          row[10] = e.bo_phan || ""; // Bộ phận
+          row[11] = ""; // Khu vực
+          row[12] = ""; // Lương BHXH
+          row[13] = ""; // update
+          row[14] = ""; // Loại hợp đồng
+          return row;
+        });
+      } else {
+        console.log("[WARNING] API returned empty data. Fallback to old Sheets.");
+        rawData = getSnapshotEmployeesDetailOldSheets(canonicalThang);
+      }
+    } catch (err) {
+      console.log("[ERROR] API Error: " + err.message + ". Fallback to old Sheets.");
+      rawData = getSnapshotEmployeesDetailOldSheets(canonicalThang);
+    }
   }
-
-  // Nếu API trả về rỗng, fallback sang Sheets cũ
-  if (!rawData || rawData.length === 0) {
-    console.log("[WARNING] API returned empty data for month " + canonicalThang + ". Fallback to old Sheets.");
-    return getSnapshotEmployeesDetailOldSheets(canonicalThang);
-  }
-
-  // Mapping 12 fields to 15 columns
-  var mappedData = rawData.map(function(e) {
-    var targetCC = parseFloat(e.luong_target_cc) || 0;
-    var targetGT = parseFloat(e.luong_target_gt) || 0;
-    var luongTarget = targetCC > 0 ? targetCC : targetGT;
-
-    var row = [];
-    row[0] = ""; // ID
-    row[1] = e.thang || canonicalThang; // Tháng
-    row[2] = pgReport_abbreviateKhoi(e.khoi); // Khối
-    row[3] = e.phong_ban || ""; // Phòng ban
-    row[4] = e.nhom_team || ""; // Nhóm/Team
-    row[5] = e.line_nhan_su || ""; // Line nhân sự
-    row[6] = e.ma_nhan_su || ""; // Mã nhân sự
-    row[7] = e.ho_va_ten || ""; // Họ và tên
-    row[8] = luongTarget; // Lương target
-    row[9] = e.bu || ""; // BU
-    row[10] = e.bo_phan || ""; // Bộ phận
-    row[11] = ""; // Khu vực
-    row[12] = ""; // Lương BHXH
-    row[13] = ""; // update
-    row[14] = ""; // Loại hợp đồng
-    return row;
-  });
 
   // Lưu vào cache 10 phút (600 giây) với xử lý try-catch an toàn chống quá giới hạn 100KB
-  try {
-    var serializedData = JSON.stringify(mappedData);
-    if (serializedData.length < 100 * 1024) {
-      cache.put(cacheKey, serializedData, 600);
-      console.log("[DEBUG] Đã lưu cache thành công cho key: " + cacheKey);
-    } else {
-      console.log("[WARNING] Dữ liệu snapshot vượt quá giới hạn 100KB của CacheService. Bỏ qua ghi cache.");
+  if (rawData && rawData.length > 0) {
+    try {
+      var serializedData = JSON.stringify(rawData);
+      if (serializedData.length < 100 * 1024) {
+        cache.put(cacheKey, serializedData, 600);
+        console.log("[DEBUG] Đã lưu cache thành công cho key: " + cacheKey);
+      } else {
+        console.log("[WARNING] Dữ liệu snapshot vượt quá giới hạn 100KB của CacheService. Bỏ qua ghi cache.");
+      }
+    } catch (e) {
+      console.log("[WARNING] Lỗi ghi cache: " + e.message);
     }
-  } catch (e) {
-    console.log("[WARNING] Lỗi ghi cache: " + e.message);
   }
 
-  return mappedData;
+  return rawData;
 }
 
 /**

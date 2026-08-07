@@ -4,7 +4,17 @@
 > Format: [Conventional Commits](https://www.conventionalcommits.org/)
 > Ngôn ngữ: Tiếng Việt
 
----
+## 2026-08-07
+
+### feat: Quy đổi kỳ Quý và tối ưu hiệu năng nạp snapshot 2 bước
+- **Backend (`Code.js`)**:
+  - Định nghĩa hàm `pgReport_getSnapshotMonthForPeriod` hỗ trợ quy đổi kỳ Quý về tháng cuối Quý (e.g. `Q1.2026` -> `T3.2026`).
+  - Viết hàm `mapSnapshotsToResults` để thực hiện mapping thông tin cơ cấu tổ chức tập trung một lần duy nhất cho toàn bộ kết quả, loại bỏ nạp snapshot lặp lại trong mỗi batch.
+  - Rút gọn hàm quét `processSheetBatch` để chỉ quét thông tin lương thô từ nguồn, tăng tốc độ xử lý hàng loạt.
+- **Frontend (`Index.html`)**:
+  - Điều phối lại quy trình gọi API: Quét lấy thông tin lương thô theo batch trước, sau đó gọi 1 request duy nhất `mapSnapshotsToResults` để điền thông tin cơ cấu tổ chức.
+  - Thêm hiển thị và tải Excel 5 cột cơ cấu tổ chức (`BU`, `Phòng ban`, `Bộ phận`, `Nhóm/Team`, `Line nhân sự`) cho cả bảng danh sách chi tiết và bảng Pivot.
+- Files: [Code.js](file:///d:/Project_VCC/Baocao-BU-webapp/Code.js), [Index.html](file:///d:/Project_VCC/Baocao-BU-webapp/Index.html)
 
 ## 2026-08-06
 
