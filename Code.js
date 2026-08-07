@@ -1,4 +1,12 @@
 /**
+ * FILE CONTRACT: Code.js
+ * - Trách nhiệm: Đảm nhận toàn bộ xử lý phía server của Google Apps Script (doGet, data fetching, snapshot mapping, caching, export).
+ * - Key Methods: buildAndSaveEmployeeSheetCache, processSheetBatch, mapSnapshotsToResults, exportToSpreadsheet.
+ * - Invariants: Sử dụng Sheets API v4 (Sheets.Spreadsheets.Values.get) với Auto-Retry & Fallback sheet name để tránh quota limit.
+ * - Caching Strategy: Master Spreadsheet tab `Cached` lưu trữ danh sách mã NV duy nhất & Sheet ID tương ứng.
+ */
+
+/**
  * Phục vụ giao diện Web App khi truy cập URL
  */
 function doGet() {
@@ -60,6 +68,191 @@ function getSheetUrlsFromMasterList() {
     Logger.log('Error fetching master list: ' + err.toString());
     throw new Error('Không thể tải danh sách link từ file Master: ' + err.message);
   }
+}
+
+/**
+ * Duyệt danh sách URL Google Sheet, trích xuất Spreadsheet ID và danh sách Mã nhân sự không trùng (unique) trong sheet CauTrucLuong.
+ * @param {Array<string>} urls - Danh sách các Google Sheet URL
+ * @return {Array<Object>} Mảng danh sách kết quả dạng [{ url, spreadsheetId, uniqueMaNVs, totalUnique }]
+ */
+function extractUniqueEmployeeCodesAndSheetIds(urls) {
+  if (!urls || !Array.isArray(urls)) return [];
+  
+  var results = [];
+  
+  urls.forEach(function(url) {
+    var ssId = extractSpreadsheetId(url);
+    if (!ssId) {
+      Logger.log('[CACHE WARNING] Skipping invalid URL: ' + url);
+      return;
+    }
+
+    var sheetName = 'CauTrucLuong';
+    var responseRange = null;
+    var lastErr = null;
+
+    // Auto-Retry 3 lần
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      try {
+        responseRange = Sheets.Spreadsheets.Values.get(ssId, sheetName + '!A1:ZZ');
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (attempt < 3) {
+          Utilities.sleep(attempt * 800);
+        }
+      }
+    }
+
+    // Fallback tên sheet
+    if (!responseRange) {
+      var fallbackSheetNames = ['cautrucluong', 'CAUTRUCLUONG', 'Cau truc luong', 'Cau Truc Luong'];
+      for (var f = 0; f < fallbackSheetNames.length; f++) {
+        var fName = fallbackSheetNames[f];
+        for (var attempt = 1; attempt <= 2; attempt++) {
+          try {
+            responseRange = Sheets.Spreadsheets.Values.get(ssId, fName + '!A1:ZZ');
+            sheetName = fName;
+            break;
+          } catch (e) {
+            lastErr = e;
+            if (attempt < 2) {
+              Utilities.sleep(500);
+            }
+          }
+        }
+        if (responseRange) break;
+      }
+    }
+
+    if (!responseRange || !responseRange.values || responseRange.values.length < 4) {
+      Logger.log('[CACHE ERROR] Unable to read sheet CauTrucLuong for ID ' + ssId + ': ' + (lastErr ? lastErr.toString() : 'Empty data'));
+      return;
+    }
+
+    var values = responseRange.values;
+    var headers = values[3].map(function(h) { return h ? h.toString().trim() : ''; });
+    var maNVColIdx = headers.indexOf('Mã nhân sự');
+
+    if (maNVColIdx === -1) {
+      Logger.log('[CACHE WARNING] Column "Mã nhân sự" not found in sheet for ID ' + ssId);
+      return;
+    }
+
+    var uniqueSet = {};
+    var uniqueList = [];
+
+    // Duyệt qua các dòng từ dòng 5 (index 4) trở đi
+    for (var r = 4; r < values.length; r++) {
+      var row = values[r];
+      if (!row || row.length === 0) continue;
+
+      var maNVVal = maNVColIdx < row.length ? String(row[maNVColIdx] || '').trim() : '';
+      if (maNVVal && !uniqueSet[maNVVal]) {
+        uniqueSet[maNVVal] = true;
+        uniqueList.push(maNVVal);
+      }
+    }
+
+    results.push({
+      url: url,
+      spreadsheetId: ssId,
+      uniqueMaNVs: uniqueList,
+      totalUnique: uniqueList.length
+    });
+  });
+
+  return results;
+}
+
+/**
+ * Ghi danh sách dữ liệu cache vào tab "Cached" trong file Master Spreadsheet.
+ * Master URL: https://docs.google.com/spreadsheets/d/1ndUZDMGsd2oiL5O-FQtNn9Nq23HVKLDsx9CUWvBMeek/
+ * @param {Array<Object>} extractedResults - Kết quả từ hàm extractUniqueEmployeeCodesAndSheetIds
+ * @return {Object} Kết quả ghi cache { success, totalRows, sheetUrl }
+ */
+function updateCachedSheetInMaster(extractedResults) {
+  var masterId = '1ndUZDMGsd2oiL5O-FQtNn9Nq23HVKLDsx9CUWvBMeek';
+  var ss = SpreadsheetApp.openById(masterId);
+  var sheetName = 'Cached';
+  var sheet = ss.getSheetByName(sheetName);
+
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+  } else {
+    sheet.clearContents();
+  }
+
+  var headers = [
+    'STT',
+    'Spreadsheet ID',
+    'URL Google Sheet',
+    'Mã nhân sự',
+    'Thời gian cập nhật'
+  ];
+
+  var rows = [headers];
+  var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  var stt = 1;
+
+  if (Array.isArray(extractedResults)) {
+    extractedResults.forEach(function(item) {
+      if (item.uniqueMaNVs && item.uniqueMaNVs.length > 0) {
+        item.uniqueMaNVs.forEach(function(maNV) {
+          rows.push([
+            stt++,
+            item.spreadsheetId || '',
+            item.url || '',
+            maNV,
+            nowStr
+          ]);
+        });
+      }
+    });
+  }
+
+  if (rows.length > 0) {
+    sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
+
+    // Format Header
+    sheet.getRange(1, 1, 1, headers.length)
+      .setBackground('#1a73e8')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold');
+
+    // Format cột STT & Mã nhân sự dạng chuỗi văn bản (Plain text)
+    if (rows.length > 1) {
+      sheet.getRange(2, 4, rows.length - 1, 1).setNumberFormat('@');
+    }
+  }
+
+  return {
+    success: true,
+    totalRows: rows.length - 1,
+    sheetUrl: ss.getUrl() + '#gid=' + sheet.getSheetId()
+  };
+}
+
+/**
+ * Entrypoint: Đọc toàn bộ URL từ tab List của Master Sheet, trích xuất Mã NV & Sheet ID, rồi lưu vào tab Cached.
+ */
+function buildAndSaveEmployeeSheetCache() {
+  Logger.log('[BUILD CACHE] Bắt đầu quá trình quét danh sách URL từ tab List...');
+  var urls = getSheetUrlsFromMasterList();
+  Logger.log('[BUILD CACHE] Tìm thấy ' + urls.length + ' URL hợp lệ.');
+
+  if (urls.length === 0) {
+    Logger.log('[BUILD CACHE WARNING] Không tìm thấy URL nào để quét.');
+    return { success: false, message: 'Không có URL nào trong tab List.' };
+  }
+
+  var extracted = extractUniqueEmployeeCodesAndSheetIds(urls);
+  Logger.log('[BUILD CACHE] Đã trích xuất thành công ' + extracted.length + ' sheet.');
+
+  var result = updateCachedSheetInMaster(extracted);
+  Logger.log('[BUILD CACHE SUCCESS] Đã lưu ' + result.totalRows + ' dòng mã NV unique vào tab "Cached".');
+
+  return result;
 }
 
 /**
@@ -254,8 +447,31 @@ function processSheetBatch(urls, targetCriteria) {
         okrDuKien: headers.indexOf('OKR dự kiến'),
         luongChiTieuDsDuKien: headers.indexOf('Lương chỉ tiêu DS dự kiến'),
         duAnDuKien: headers.indexOf('Dự án dự kiến'),
+        chamJobThucDat: -1,
+        nhuanThucDat: -1,
+        okrThucDat: -1,
+        chiTieuDsThucDat: -1,
+        duAnThucDat: -1,
         hieuSuatThanhToan: -1
       };
+
+      // Exact match 5 cột thực tế trong khối "Hiệu suất theo data chi tiết" (tránh nhầm với cột đuôi "dự kiến")
+      for (var c = 0; c < headers.length; c++) {
+        var hClean = headers[c].toLowerCase().trim();
+        if (hClean.includes('dự kiến')) continue;
+
+        if (hClean === 'chấm job') {
+          colIdx.chamJobThucDat = c;
+        } else if (hClean === 'nhuận') {
+          colIdx.nhuanThucDat = c;
+        } else if (hClean === 'okr') {
+          colIdx.okrThucDat = c;
+        } else if (hClean === 'chỉ tiêu ds' || hClean === 'lương chỉ tiêu ds') {
+          colIdx.chiTieuDsThucDat = c;
+        } else if (hClean === 'dự án') {
+          colIdx.duAnThucDat = c;
+        }
+      }
 
       if (colIdx.luongTarget === -1) {
         for (var c = 0; c < headers.length; c++) {
@@ -315,6 +531,14 @@ function processSheetBatch(urls, targetCriteria) {
         hieuSuatDuKienVal += (colIdx.luongChiTieuDsDuKien !== -1 && colIdx.luongChiTieuDsDuKien < row.length) ? safeParseNumber(row[colIdx.luongChiTieuDsDuKien]) : 0;
         hieuSuatDuKienVal += (colIdx.duAnDuKien !== -1 && colIdx.duAnDuKien < row.length) ? safeParseNumber(row[colIdx.duAnDuKien]) : 0;
 
+        // Tính tổng 5 cột thành phần thực tế làm Hiệu suất thực đạt
+        var hieuSuatThucDatVal = 0;
+        hieuSuatThucDatVal += (colIdx.chamJobThucDat !== -1 && colIdx.chamJobThucDat < row.length) ? safeParseNumber(row[colIdx.chamJobThucDat]) : 0;
+        hieuSuatThucDatVal += (colIdx.nhuanThucDat !== -1 && colIdx.nhuanThucDat < row.length) ? safeParseNumber(row[colIdx.nhuanThucDat]) : 0;
+        hieuSuatThucDatVal += (colIdx.okrThucDat !== -1 && colIdx.okrThucDat < row.length) ? safeParseNumber(row[colIdx.okrThucDat]) : 0;
+        hieuSuatThucDatVal += (colIdx.chiTieuDsThucDat !== -1 && colIdx.chiTieuDsThucDat < row.length) ? safeParseNumber(row[colIdx.chiTieuDsThucDat]) : 0;
+        hieuSuatThucDatVal += (colIdx.duAnThucDat !== -1 && colIdx.duAnThucDat < row.length) ? safeParseNumber(row[colIdx.duAnThucDat]) : 0;
+
         results.push({
           sourceUrl: url,
           fileName: fileName,
@@ -331,6 +555,7 @@ function processSheetBatch(urls, targetCriteria) {
           tenNV: (colIdx.tenNV !== -1 && colIdx.tenNV < row.length) ? row[colIdx.tenNV] : '',
           luongTarget: (colIdx.luongTarget !== -1 && colIdx.luongTarget < row.length) ? safeParseNumber(row[colIdx.luongTarget]) : 0,
           chamJobDuKien: hieuSuatDuKienVal,
+          hieuSuatThucDat: hieuSuatThucDatVal,
           hieuSuatThanhToan: (colIdx.hieuSuatThanhToan !== -1 && colIdx.hieuSuatThanhToan < row.length) ? safeParseNumber(row[colIdx.hieuSuatThanhToan]) : 0
         });
       }
@@ -526,7 +751,7 @@ function exportToSpreadsheet(destinationUrl, data) {
     'STT', 'ID', 'Kỳ nghiệm thu', 'Tháng chi trả', 'Khối',
     'BU', 'Phòng ban', 'Bộ phận', 'Nhóm/Team', 'Line nhân sự',
     'Mã nhân sự', 'Tên nhân sự', 'Lương target (theo kỳ ngthu)',
-    'Hiệu suất dự kiến', 'Hiệu suất thực thanh toán trên tờ trình'
+    'Hiệu suất dự kiến', 'Hiệu suất thực đạt', 'Hiệu suất thực thanh toán trên tờ trình'
   ];
 
   var rows = [headers];
@@ -547,6 +772,7 @@ function exportToSpreadsheet(destinationUrl, data) {
       item.tenNV || '',
       item.luongTarget || 0,
       item.chamJobDuKien || 0,
+      item.hieuSuatThucDat || 0,
       item.hieuSuatThanhToan || 0
     ]);
   });
@@ -869,6 +1095,7 @@ function test_exportToSpreadsheet_mock() {
       tenNV: "Nguyễn Văn A",
       luongTarget: 20000000,
       chamJobDuKien: 95,
+      hieuSuatThucDat: 98,
       hieuSuatThanhToan: 100
     }
   ];

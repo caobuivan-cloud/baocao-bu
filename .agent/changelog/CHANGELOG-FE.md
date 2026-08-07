@@ -3,6 +3,9 @@
 ## [Unreleased] - 2026-08-07
 
 ### Added
+- **Cột Hiệu suất thực đạt trên giao diện Web UI**: Thêm cột `Hiệu suất thực đạt` (màu xanh cyan `#38bdf8`) vào bảng hiển thị chi tiết modal.
+- **Tỷ lệ % Hiệu suất**: Cập nhật công thức tính tỷ lệ % thành `(Hiệu suất thực đạt / Hiệu suất dự kiến) * 100`.
+- **Xuất dữ liệu CSV & Google Sheets**: Đồng bộ thêm thuộc tính `Hiệu suất thực đạt` vào file CSV tải xuống và xuất file Google Sheet kết quả.
 - **Giao diện Paste Mã Nhân Sự Trực Tiếp**: Thêm ô Textarea nhập liệu đa dòng hỗ trợ dán danh sách mã nhân sự từ Excel, Google Sheets, Teams, Email hoặc Notepad.
 - **Client-side Multi-delimiter Regex Parser**: Tự động phân tách chuỗi mã nhân sự theo các dấu phân cách linh hoạt (dấu phẩy, chấm phẩy, dấu chấm, khoảng trắng, tab, xuống dòng), chuẩn hóa chữ hoa (`toUpperCase()`), trim khoảng trắng và loại bỏ mã trùng lặp (`Set`).
 - **Bộ Chọn Kỳ Nghiệm Thu (Tháng & Năm)**:

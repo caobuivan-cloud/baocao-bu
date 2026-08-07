@@ -6,6 +6,17 @@
 
 ## 2026-08-07
 
+### feat: Cache Mã nhân sự & Sheet ID vào Master Spreadsheet và Bổ sung cột Hiệu suất thực đạt
+- **Cache Mã nhân sự (`Code.js`)**:
+  - Viết hàm `buildAndSaveEmployeeSheetCache()` quét mảng URL từ tab `List`, trích xuất danh sách Mã nhân sự duy nhất và Spreadsheet ID từ sheet `CauTrucLuong`.
+  - Viết hàm `extractUniqueEmployeeCodesAndSheetIds(urls)` với cơ chế Auto-Retry (3 lần) và fallback tên sheet (`cautrucluong`, `CAUTRUCLUONG`, `Cau truc luong`).
+  - Viết hàm `updateCachedSheetInMaster(cachedRows)` tự động kiểm tra/tạo tab `Cached` trong Master Spreadsheet `1ndUZDMGsd2oiL5O-FQtNn9Nq23HVKLDsx9CUWvBMeek`, format header và ghi toàn bộ dữ liệu cache.
+- **Tính toán Hiệu suất thực đạt (`Code.js`)**:
+  - Bổ sung quét 5 cột thành phần thực tế trong `processSheetBatch`: `chấm job`, `nhuận`, `okr`, `chỉ tiêu ds` (hoặc `lương chỉ tiêu ds`), `dự án` (loại trừ các cột có chữ "dự kiến").
+  - Tính tổng 5 cột thành phần thực tế thành giá trị `hieuSuatThucDat`.
+  - Cập nhật hàm `exportToSpreadsheet` bổ sung cột `Hiệu suất thực đạt` giữa `Hiệu suất dự kiến` và `Hiệu suất thực thanh toán trên tờ trình`.
+- Files: [Code.js](file:///d:/Project_VCC/Baocao-BU-webapp/Code.js)
+
 ### feat: Quy đổi kỳ Quý và tối ưu hiệu năng nạp snapshot 2 bước
 - **Backend (`Code.js`)**:
   - Định nghĩa hàm `pgReport_getSnapshotMonthForPeriod` hỗ trợ quy đổi kỳ Quý về tháng cuối Quý (e.g. `Q1.2026` -> `T3.2026`).
