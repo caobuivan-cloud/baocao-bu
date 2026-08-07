@@ -377,6 +377,173 @@
       display: none;
     }
 
+    /* CSS cho Tab Switcher & Paste Input Component */
+    .input-mode-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+      padding-bottom: 10px;
+    }
+
+    .mode-tab-btn {
+      background: rgba(30, 41, 59, 0.5);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-tab-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .mode-tab-btn.active {
+      color: #ffffff;
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+    }
+
+    .input-mode-content {
+      display: none;
+    }
+
+    .input-mode-content.active {
+      display: block;
+    }
+
+    /* Paste Section Wrapper */
+    .paste-section-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: left;
+    }
+
+    .period-select-container {
+      display: flex;
+      gap: 16px;
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid var(--card-border);
+      padding: 10px 14px;
+      border-radius: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .period-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .period-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #a78bfa;
+      white-space: nowrap;
+    }
+
+    .period-input-box {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .period-select-input {
+      background: #0b0f19;
+      border: 1px solid var(--dropzone-border);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .period-select-input:focus {
+      border-color: #8b5cf6;
+    }
+
+    .paste-textarea-box {
+      position: relative;
+    }
+
+    .paste-textarea {
+      width: 100%;
+      height: 90px;
+      background: #0b0f19;
+      border: 1px solid var(--dropzone-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13px;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .paste-textarea:focus {
+      border-color: #8b5cf6;
+    }
+
+    .live-preview-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge-preview {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--card-border);
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 11px;
+    }
+
+    .badge-preview strong {
+      color: #38bdf8;
+    }
+
+    .quick-action-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-xs {
+      padding: 4px 10px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: var(--btn-secondary-bg);
+      color: var(--text-main);
+      border: 1px solid var(--btn-secondary-border);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-xs:hover {
+      background: var(--btn-secondary-hover);
+      color: #ffffff;
+    }
+
     /* Responsive cho Mobile */
     @media (max-width: 540px) {
       .upload-section-wrapper {
@@ -393,6 +560,9 @@
       .dropzone {
         padding: 14px 12px;
       }
+      .period-group {
+        min-width: 100%;
+      }
     }
   </style>
 </head>
@@ -407,25 +577,100 @@
   <div class="main-card" style="max-width: 100%; width: 100%; padding: 24px;">
     <h1 class="card-title" style="font-size: 22px; margin-bottom: 18px; text-align: left;">Data thu nhập</h1>
 
-    <div class="upload-section-wrapper">
-      <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
-        <div class="folder-icon">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+    <!-- Mode Selector Tabs (Đã ẩn tab Upload theo yêu cầu) -->
+    <div class="input-mode-tabs" style="display: none;">
+      <button class="mode-tab-btn" id="tabModeUpload" onclick="switchInputMode('upload')">📁 Upload File Excel</button>
+      <button class="mode-tab-btn active" id="tabModePaste" onclick="switchInputMode('paste')">📋 Paste Mã Nhân Sự</button>
+    </div>
+
+    <!-- Mode 1: Upload File Excel (Ẩn) -->
+    <div class="input-mode-content" id="modeContentUpload" style="display: none;">
+      <div class="upload-section-wrapper">
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+          <div class="folder-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          </div>
+          <div class="dropzone-info-text">
+            <div class="dropzone-text-main">Kéo thả hoặc click để tải file Excel</div>
+            <div class="dropzone-text-sub">Hỗ trợ cột: Mã nhân sự, Từ kỳ, Đến kỳ</div>
+            <div class="file-status-info" id="fileStatusInfo"></div>
+          </div>
         </div>
-        <div class="dropzone-info-text">
-          <div class="dropzone-text-main">Kéo thả hoặc click để tải file Excel</div>
-          <div class="dropzone-text-sub">Hỗ trợ cột: Mã nhân sự, Từ kỳ, Đến kỳ</div>
-          <div class="file-status-info" id="fileStatusInfo"></div>
+
+        <div class="btn-group">
+          <button class="btn btn-run" id="btnRun" onclick="runAggregation()">Run</button>
+          <button class="btn btn-proxy" id="btnReview" onclick="showCachedResults()" disabled>👁️ Xem lại kết quả</button>
         </div>
       </div>
+      <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" onchange="handleFileSelect(event)">
+    </div>
 
-      <div class="btn-group">
-        <button class="btn btn-run" id="btnRun" onclick="runAggregation()">Run</button>
-        <button class="btn btn-proxy" id="btnReview" onclick="showCachedResults()" disabled>👁️ Xem lại kết quả</button>
+    <!-- Mode 2: Paste Mã Nhân Sự (Hiện mặc định) -->
+    <div class="input-mode-content active" id="modeContentPaste">
+      <div class="paste-section-wrapper">
+        <!-- Cụm chọn Kỳ Nghiệm Thu (Từ kỳ -> Đến kỳ) -->
+        <div class="period-select-container">
+          <div class="period-group">
+            <span class="period-label">Từ kỳ:</span>
+            <div class="period-input-box">
+              <input class="period-select-input" list="thangList" id="tuThangInput" placeholder="Tháng (T1..T12)" onchange="handlePasteInputChange()" oninput="handlePasteInputChange()">
+              <input class="period-select-input" list="namList" id="tuNamInput" placeholder="Năm (2023..2050)" onchange="handlePasteInputChange()" oninput="handlePasteInputChange()">
+            </div>
+          </div>
+          <div class="period-group">
+            <span class="period-label">Đến kỳ:</span>
+            <div class="period-input-box">
+              <input class="period-select-input" list="thangList" id="denThangInput" placeholder="Tháng (T1..T12)" onchange="handlePasteInputChange()" oninput="handlePasteInputChange()">
+              <input class="period-select-input" list="namList" id="denNamInput" placeholder="Năm (2023..2050)" onchange="handlePasteInputChange()" oninput="handlePasteInputChange()">
+            </div>
+          </div>
+        </div>
+
+        <!-- Ô Textarea nhập danh sách Mã NV -->
+        <div class="paste-textarea-box">
+          <textarea class="paste-textarea" id="pasteInput" placeholder="Paste danh sách Mã nhân sự vào đây (dấu phẩy, chấm phẩy, khoảng trắng, tab hoặc xuống dòng)..." oninput="handlePasteInputChange()"></textarea>
+        </div>
+
+        <!-- Live Preview Badge & Buttons -->
+        <div class="live-preview-bar">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <div class="badge-preview">Mã phát hiện: <strong id="badgeTotalCount">0</strong></div>
+            <div class="badge-preview">Mã trùng: <strong id="badgeDupCount" style="color: #f87171;">0</strong></div>
+            <div class="badge-preview">Hợp lệ sau lọc: <strong id="badgeValidCount" style="color: #4ade80;">0</strong></div>
+          </div>
+          <div class="quick-action-btns">
+            <button class="btn-xs" onclick="formatPasteInput()">Format chuẩn</button>
+            <button class="btn-xs" onclick="dedupePasteInput()">Xóa trùng</button>
+            <button class="btn-xs" onclick="clearPasteInput()">Xóa toàn bộ</button>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-top: 8px;">
+          <button class="btn btn-run" style="flex: 1;" id="btnRunPaste" onclick="runAggregation()">Run</button>
+          <button class="btn btn-proxy" style="flex: 1;" id="btnReviewPaste" onclick="showCachedResults()" disabled>👁️ Xem lại kết quả</button>
+        </div>
       </div>
     </div>
 
-    <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" onchange="handleFileSelect(event)">
+    <!-- Datalist Auto-complete -->
+    <datalist id="thangList">
+      <option value="T1"></option>
+      <option value="T2"></option>
+      <option value="T3"></option>
+      <option value="T4"></option>
+      <option value="T5"></option>
+      <option value="T6"></option>
+      <option value="T7"></option>
+      <option value="T8"></option>
+      <option value="T9"></option>
+      <option value="T10"></option>
+      <option value="T11"></option>
+      <option value="T12"></option>
+    </datalist>
+
+    <datalist id="namList">
+      <!-- Sẽ được điền tự động 2023..2050 qua JS -->
+    </datalist>
 
     <div class="progress-section" id="progressSection">
       <div class="progress-bar-bg">
@@ -509,10 +754,20 @@
 </div>
 
 <script>
+  /**
+   * FILE CONTRACT: Index.html (Client-side Web App Entry Point)
+   * - Trách nhiệm: Quản lý layout UI, client-side regex parsing mã NV (parseEmployeeCodes),
+   *   tạo chuỗi kỳ nghiệm thu Tm.YYYY (buildPeriodString), Live Preview, validation cảnh báo,
+   *   và điều phối tiến trình quét song song (runAggregation -> finishScan).
+   * - Không thuộc trách nhiệm: Không mở trực tiếp file Google Sheets hay xử lý mapping nhân sự backend (thuộc Code.js).
+   * - Invariants: Mã NV luôn đi qua parseEmployeeCodes (Regex, toUpperCase, deduplicate Set);
+   *   Chuỗi kỳ nghiệm thu sinh ra dạng Tm.YYYY (ví dụ: T1.2026) tương thích 100% với expandPeriodRange backend.
+   */
   var masterUrls = [];
   var uploadedCriteria = [];
   var allResults = [];
   var currentScanErrors = []; // Lưu trữ danh sách lỗi của lượt quét gần nhất
+  var currentInputMode = 'paste'; // Default sang 'paste' theo yêu cầu
   var BATCH_SIZE = 3; // 3 link mỗi batch
   var MAX_CONCURRENT = 1; // Hạ xuống 1 luồng tuần tự để đảm bảo an toàn tuyệt đối, tránh dính Quota Limit của Google API khi quét số lượng lớn link
 
@@ -520,7 +775,70 @@
   window.addEventListener('DOMContentLoaded', function() {
     loadMasterList();
     setupDragDrop();
+    initYearDatalist();
   });
+
+  function initYearDatalist() {
+    var namList = document.getElementById('namList');
+    if (!namList) return;
+    var html = '';
+    for (var y = 2023; y <= 2050; y++) {
+      html += '<option value="' + y + '"></option>';
+    }
+    namList.innerHTML = html;
+  }
+
+  function switchInputMode(mode) {
+    currentInputMode = mode;
+    var tabUpload = document.getElementById('tabModeUpload');
+    var tabPaste = document.getElementById('tabModePaste');
+    var contentUpload = document.getElementById('modeContentUpload');
+    var contentPaste = document.getElementById('modeContentPaste');
+
+    if (mode === 'upload') {
+      tabUpload.classList.add('active');
+      tabPaste.classList.remove('active');
+      contentUpload.classList.add('active');
+      contentPaste.classList.remove('active');
+    } else {
+      tabPaste.classList.add('active');
+      tabUpload.classList.remove('active');
+      contentPaste.classList.add('active');
+      contentUpload.classList.remove('active');
+    }
+  }
+
+  function handlePasteInputChange() {
+    var rawText = document.getElementById('pasteInput').value || '';
+    var tokens = rawText.split(/[\s,;.\r\n\t]+/).filter(function(t) { return t.trim().length > 0; });
+    var validCodes = parseEmployeeCodes(rawText);
+    var duplicateCodes = getDuplicateCodes(rawText);
+
+    document.getElementById('badgeTotalCount').innerText = tokens.length;
+    document.getElementById('badgeDupCount').innerText = duplicateCodes.length;
+    document.getElementById('badgeValidCount').innerText = validCodes.length;
+  }
+
+  function formatPasteInput() {
+    var textarea = document.getElementById('pasteInput');
+    if (!textarea) return;
+    textarea.value = formatCleanString(textarea.value);
+    handlePasteInputChange();
+  }
+
+  function dedupePasteInput() {
+    var textarea = document.getElementById('pasteInput');
+    if (!textarea) return;
+    var validCodes = parseEmployeeCodes(textarea.value);
+    textarea.value = validCodes.join('\n');
+    handlePasteInputChange();
+  }
+
+  function clearPasteInput() {
+    var textarea = document.getElementById('pasteInput');
+    if (textarea) textarea.value = '';
+    handlePasteInputChange();
+  }
 
   function loadMasterList() {
     google.script.run
@@ -616,8 +934,60 @@
       return;
     }
 
+    if (currentInputMode === 'paste') {
+      var pasteText = document.getElementById('pasteInput').value || '';
+      var cleanCodes = parseEmployeeCodes(pasteText);
+
+      if (cleanCodes.length === 0) {
+        alert('Vui lòng nhập hoặc paste ít nhất 1 mã nhân sự để tra cứu!');
+        return;
+      }
+
+      var tuThang = (document.getElementById('tuThangInput').value || '').trim();
+      var tuNam = (document.getElementById('tuNamInput').value || '').trim();
+      var denThang = (document.getElementById('denThangInput').value || '').trim();
+      var denNam = (document.getElementById('denNamInput').value || '').trim();
+
+      // Cảnh báo nếu không chọn Tháng hoặc Năm cho Từ kỳ / Đến kỳ
+      if (!tuThang) {
+        alert('Vui lòng chọn Tháng cho Từ kỳ (từ T1 đến T12)!');
+        document.getElementById('tuThangInput').focus();
+        return;
+      }
+
+      if (!tuNam) {
+        alert('Vui lòng chọn Năm cho Từ kỳ (từ 2023 đến 2050)!');
+        document.getElementById('tuNamInput').focus();
+        return;
+      }
+
+      if (denNam && !denThang) {
+        alert('Vui lòng chọn Tháng cho Đến kỳ (từ T1 đến T12)!');
+        document.getElementById('denThangInput').focus();
+        return;
+      }
+
+      if (denThang && !denNam) {
+        alert('Vui lòng chọn Năm cho Đến kỳ (từ 2023 đến 2050)!');
+        document.getElementById('denNamInput').focus();
+        return;
+      }
+
+      var tuKy = buildPeriodString(tuThang, tuNam);
+      var denKy = buildPeriodString(denThang, denNam);
+
+      uploadedCriteria = cleanCodes.map(function(code) {
+        return {
+          maNV: code,
+          tuKy: tuKy,
+          denKy: denKy
+        };
+      });
+    }
+
     allResults = [];
-    document.getElementById('btnRun').disabled = true;
+    updateActionButtonsState(true);
+
     var progressSection = document.getElementById('progressSection');
     progressSection.style.display = 'block';
 
@@ -692,6 +1062,22 @@
     }
   }
 
+  function updateActionButtonsState(isScanning) {
+    var btnRun = document.getElementById('btnRun');
+    var btnRunPaste = document.getElementById('btnRunPaste');
+    var btnReview = document.getElementById('btnReview');
+    var btnReviewPaste = document.getElementById('btnReviewPaste');
+
+    if (btnRun) btnRun.disabled = isScanning;
+    if (btnRunPaste) btnRunPaste.disabled = isScanning;
+
+    var hasResults = allResults && allResults.length > 0;
+    var reviewDisabled = isScanning || !hasResults;
+
+    if (btnReview) btnReview.disabled = reviewDisabled;
+    if (btnReviewPaste) btnReviewPaste.disabled = reviewDisabled;
+  }
+
   function finishScan(scanErrors) {
     document.getElementById('progressStatus').innerText = 'Đang điền thông tin cơ cấu tổ chức...';
     
@@ -712,8 +1098,7 @@
           console.warn('Danh sách link bị sót:', currentScanErrors);
         }
         document.getElementById('progressStatus').innerText = statusText;
-        document.getElementById('btnRun').disabled = false;
-        document.getElementById('btnReview').disabled = false;
+        updateActionButtonsState(false);
 
         renderResultsModal();
       })
@@ -722,8 +1107,7 @@
         document.getElementById('progressFill').style.width = '100%';
         document.getElementById('progressPercent').innerText = '100%';
         document.getElementById('progressStatus').innerText = 'Hoàn thành (Lỗi nạp cơ cấu tổ chức: ' + err.message + ')';
-        document.getElementById('btnRun').disabled = false;
-        document.getElementById('btnReview').disabled = false;
+        updateActionButtonsState(false);
         
         renderResultsModal();
       })
@@ -1078,6 +1462,94 @@
   function escapeHtml(str) {
     if (!str) return '';
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  // ==========================================
+  // PHASE 1: PASTE PARSER & PERIOD HELPER LOGIC
+  // ==========================================
+  
+  /**
+   * Tách danh sách Mã NV từ chuỗi thô dựa trên các dấu phân cách phổ biến (, ; . space tab line-break)
+   * @param {string} rawInput - Chuỗi thô paste từ Clipboard
+   * @returns {string[]} Mảng các Mã NV duy nhất (deduplicated), chuẩn hóa toUpperCase & trim
+   */
+  function parseEmployeeCodes(rawInput) {
+    if (!rawInput || typeof rawInput !== 'string') return [];
+    
+    // Tách chuỗi theo dấu phẩy, chấm phẩy, dấu chấm, khoảng trắng, tab, xuống dòng (\n, \r\n)
+    var tokens = rawInput.split(/[\s,;.\r\n\t]+/);
+    
+    var cleanCodes = tokens
+      .map(function(code) { return code.trim().toUpperCase(); })
+      .filter(function(code) { return code.length > 0; });
+      
+    // Loại bỏ trùng lặp
+    return Array.from(new Set(cleanCodes));
+  }
+
+  /**
+   * Trả về danh sách các Mã NV bị lặp lại trong chuỗi thô paste vào
+   * @param {string} rawInput 
+   * @returns {string[]} Mảng các Mã NV bị trùng lặp
+   */
+  function getDuplicateCodes(rawInput) {
+    if (!rawInput || typeof rawInput !== 'string') return [];
+    var tokens = rawInput.split(/[\s,;.\r\n\t]+/);
+    var seen = {};
+    var duplicates = new Set();
+    
+    tokens.forEach(function(item) {
+      var code = item.trim().toUpperCase();
+      if (code.length > 0) {
+        if (seen[code]) {
+          duplicates.add(code);
+        } else {
+          seen[code] = true;
+        }
+      }
+    });
+    
+    return Array.from(duplicates);
+  }
+
+  /**
+   * Format lại chuỗi thô thành dạng danh sách mã chuẩn phân cách bằng dấu phẩy
+   * @param {string} rawInput 
+   * @returns {string} Chuỗi mã nhân sự đã dọn dẹp
+   */
+  function formatCleanString(rawInput) {
+    var cleanCodes = parseEmployeeCodes(rawInput);
+    return cleanCodes.join(', ');
+  }
+
+  /**
+   * Ghép Tháng (T1..T12) và Năm (2023..2050) thành chuỗi kỳ nghiệm thu chuẩn (e.g. T1.2026)
+   * @param {string} thang - Ví dụ: "T1", "T01", "1", "01"
+   * @param {string} nam - Ví dụ: "2026"
+   * @returns {string} Chuỗi kỳ nghiệm thu chuẩn dạng Tm.YYYY (ví dụ: T1.2026)
+   */
+  function buildPeriodString(thang, nam) {
+    if (!thang || !nam) return '';
+    var cleanThang = String(thang).trim().toUpperCase();
+    var cleanNam = String(nam).trim();
+    
+    if (!cleanNam.match(/^\d{4}$/)) return '';
+    
+    // Nếu nhập số từ 1..12 -> tự đổi thành T1..T12
+    if (cleanThang.match(/^\d{1,2}$/)) {
+      var monthNum = parseInt(cleanThang, 10);
+      if (monthNum >= 1 && monthNum <= 12) {
+        cleanThang = 'T' + monthNum;
+      }
+    }
+    
+    // Nếu có dạng T01 -> chuyển thành T1 để đồng bộ
+    var matchT = cleanThang.match(/^T(0?[1-9]|1[0-2])$/);
+    if (matchT) {
+      var m = parseInt(matchT[1], 10);
+      return 'T' + m + '.' + cleanNam;
+    }
+    
+    return cleanThang + '.' + cleanNam;
   }
 </script>
 

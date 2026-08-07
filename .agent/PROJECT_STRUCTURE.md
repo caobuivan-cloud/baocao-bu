@@ -35,7 +35,7 @@ Baocao-BU-webapp/
 | Module/Service | Path | Trách nhiệm | Phụ thuộc chính |
 |----------------|------|-------------|------------------|
 | [Server Backend] | `Code.js` | Phục vụ Web App request, tổng hợp dữ liệu lương/đơn vị từ Google Spreadsheets | `SpreadsheetApp`, `HtmlService` |
-| [Client Frontend] | `Index.html` | Hiển thị giao diện báo cáo, gọi hàm server qua `google.script.run` | Google Apps Script Client API |
+| [Client Frontend] | `Index.html` | Hiển thị giao diện báo cáo, dán mã NV đa phân cách, chọn kỳ nghiệm thu (Tháng/Năm) và gọi hàm server qua `google.script.run` | Google Apps Script Client API |
 
 ## 4. Config / Infra quan trọng
 

@@ -19,3 +19,4 @@ Lưu trữ những **quyết định kiến trúc** quan trọng và **lý do ch
 ## Ongoing Decisions
 
 - [2026-08-07] **Two-Step Processing for Large Data Aggregation**: Tách quy trình quét dữ liệu thô (Bước 1) và mapping snapshot nhân sự tập trung ở cuối (Bước 2). Why: Vượt qua giới hạn 100KB của CacheService trong GAS và giảm thiểu tối đa số lần kết nối mở file/API backend lặp lại, tối ưu hóa thời gian phản hồi của Web App.
+- [2026-08-07] **Direct Employee Code Paste & Auto-Formatted Period Selection**: Chuyển đổi giao diện nhập liệu chính sang dán trực tiếp danh sách mã NV đa phân cách kết hợp bộ chọn kỳ nghiệm thu (Tháng T1..T12 & Năm 2023..2050). Why: Tối ưu tối đa tốc độ tra cứu thực tế từ nhiều nguồn (Excel, Teams, Email, Notepad) mà không bắt buộc tạo file Excel mới, đồng thời tự động chuẩn hóa kỳ nghiệm thu `Tm.YYYY` đảm bảo tương thích 100% với regex backend.

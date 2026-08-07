@@ -46,7 +46,7 @@
 | File | Mức độ | Ghi chú |
 |------|------|---------|
 | [Code.js](file:///d:/Project_VCC/Baocao-BU-webapp/Code.js) | CRITICAL | Backend Apps Script entry point (`doGet`, server-side data fetching/aggregation logic) |
-| [Index.html](file:///d:/Project_VCC/Baocao-BU-webapp/Index.html) | CRITICAL | Frontend UI layout, styling, client-side script tương tác với Apps Script server |
+| [Index.html](file:///d:/Project_VCC/Baocao-BU-webapp/Index.html) | CRITICAL | Frontend UI layout, styling, dán mã NV trực tiếp (multi-delimiter regex parser), bộ chọn kỳ nghiệm thu (Tháng/Năm) và client script giao tiếp với Apps Script backend |
 | [.clasp.json](file:///d:/Project_VCC/Baocao-BU-webapp/.clasp.json) | CRITICAL | Cấu hình liên kết Google Apps Script project ID và clasp sync |
 | [appsscript.json](file:///d:/Project_VCC/Baocao-BU-webapp/appsscript.json) | HIGH | Apps Script manifest (timezone, runtime V8, scopes) |
 
